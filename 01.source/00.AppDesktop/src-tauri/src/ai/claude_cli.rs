@@ -33,6 +33,9 @@ pub(crate) fn parse_response(stdout: &str) -> AppResult<Vec<TranslatedItem>> {
     let inner = envelope["result"]
         .as_str()
         .ok_or_else(|| AppError::Invalid("claude envelope missing `result`".into()))?;
+    if envelope["is_error"] == serde_json::Value::Bool(true) {
+        return Err(AppError::Tool(format!("claude reported an error: {inner}")));
+    }
     let items: Vec<TranslatedItem> = serde_json::from_str(strip_fences(inner))
         .map_err(|e| AppError::Invalid(format!("claude result not translation JSON: {e}")))?;
     Ok(items)
@@ -105,9 +108,12 @@ impl Translator for ClaudeCliTranslator {
         if items.is_empty() {
             return Ok(vec![]);
         }
-        let bin = resolve_claude_bin().ok_or_else(|| {
-            AppError::Tool("Claude CLI not found. Install Claude Code and log in.".into())
-        })?;
+        let bin = tokio::task::spawn_blocking(resolve_claude_bin)
+            .await
+            .map_err(|e| AppError::Tool(format!("failed to locate claude: {e}")))?
+            .ok_or_else(|| {
+                AppError::Tool("Claude CLI not found. Install Claude Code and log in.".into())
+            })?;
         let prompt = build_prompt(items, target_lang);
         let mut cmd = Command::new(bin);
         cmd.arg("-p").arg(&prompt).arg("--output-format").arg("json");
@@ -161,6 +167,13 @@ mod tests {
     fn parse_response_errors_on_bad_envelope() {
         assert!(parse_response("not json").is_err());
         assert!(parse_response(r#"{"no_result":1}"#).is_err());
+    }
+
+    #[test]
+    fn parse_response_surfaces_is_error() {
+        let stdout = r#"{"is_error":true,"result":"rate limited"}"#;
+        let e = parse_response(stdout).unwrap_err();
+        assert!(format!("{e}").contains("rate limited"));
     }
 
     #[test]
