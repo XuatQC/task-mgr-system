@@ -53,15 +53,7 @@ pub fn build_connector(
     let cfg: serde_json::Value = serde_json::from_str(config_json)
         .map_err(|e| AppError::Invalid(format!("config_json: {e}")))?;
     match source {
-        "backlog" => {
-            let space = cfg["space_url"]
-                .as_str()
-                .ok_or_else(|| AppError::Invalid("config missing space_url".into()))?;
-            Ok(Box::new(backlog::BacklogConnector::new(
-                format!("https://{}", space),
-                String::from_utf8_lossy(secret).to_string(),
-            )))
-        }
+        "backlog" => Ok(Box::new(backlog::build(config_json, secret)?)),
         "github" => Ok(Box::new(github::GitHubConnector::new(
             String::from_utf8_lossy(secret).to_string(),
         ))),
