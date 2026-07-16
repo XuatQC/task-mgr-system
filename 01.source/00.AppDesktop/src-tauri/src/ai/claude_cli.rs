@@ -38,6 +38,94 @@ pub(crate) fn parse_response(stdout: &str) -> AppResult<Vec<TranslatedItem>> {
     Ok(items)
 }
 
+use crate::ai::Translator;
+use async_trait::async_trait;
+use tokio::process::Command;
+
+/// Common install locations to probe in addition to `PATH`.
+pub(crate) fn probe_dirs() -> Vec<String> {
+    let home = std::env::var("HOME").unwrap_or_default();
+    vec![
+        "/usr/local/bin".to_string(),
+        "/opt/homebrew/bin".to_string(),
+        format!("{home}/.claude/local"),
+        format!("{home}/.local/bin"),
+    ]
+}
+
+/// Resolve a runnable `claude` path: first bare `claude` (relies on PATH), then
+/// an existing `claude` file in a probe dir. Returns the command to spawn.
+pub(crate) fn resolve_claude_bin() -> Option<String> {
+    // 1. bare command via PATH
+    if std::process::Command::new("claude")
+        .arg("--version")
+        .output()
+        .map(|o| o.status.success())
+        .unwrap_or(false)
+    {
+        return Some("claude".to_string());
+    }
+    // 2. probe explicit dirs
+    for dir in probe_dirs() {
+        let candidate = std::path::Path::new(&dir).join("claude");
+        if candidate.is_file() {
+            return Some(candidate.to_string_lossy().to_string());
+        }
+    }
+    None
+}
+
+/// True if a `claude` binary can be located (used for the UI warning/disable).
+pub async fn claude_available() -> bool {
+    tokio::task::spawn_blocking(resolve_claude_bin)
+        .await
+        .ok()
+        .flatten()
+        .is_some()
+}
+
+pub struct ClaudeCliTranslator {
+    /// Empty string = don't pass `--model` (use Claude Code's default).
+    model: String,
+}
+
+impl ClaudeCliTranslator {
+    pub fn new(model: String) -> Self {
+        Self { model }
+    }
+}
+
+#[async_trait]
+impl Translator for ClaudeCliTranslator {
+    async fn translate(
+        &self,
+        items: &[TranslateItem],
+        target_lang: &str,
+    ) -> AppResult<Vec<TranslatedItem>> {
+        if items.is_empty() {
+            return Ok(vec![]);
+        }
+        let bin = resolve_claude_bin().ok_or_else(|| {
+            AppError::Tool("Claude CLI not found. Install Claude Code and log in.".into())
+        })?;
+        let prompt = build_prompt(items, target_lang);
+        let mut cmd = Command::new(bin);
+        cmd.arg("-p").arg(&prompt).arg("--output-format").arg("json");
+        if !self.model.is_empty() {
+            cmd.arg("--model").arg(&self.model);
+        }
+        let out = cmd
+            .output()
+            .await
+            .map_err(|e| AppError::Tool(format!("failed to run claude: {e}")))?;
+        if !out.status.success() {
+            let err: String = String::from_utf8_lossy(&out.stderr).chars().take(300).collect();
+            return Err(AppError::Tool(format!("claude exited with error: {err}")));
+        }
+        parse_response(&String::from_utf8_lossy(&out.stdout))
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -73,5 +161,12 @@ mod tests {
     fn parse_response_errors_on_bad_envelope() {
         assert!(parse_response("not json").is_err());
         assert!(parse_response(r#"{"no_result":1}"#).is_err());
+    }
+
+    #[test]
+    fn probe_dirs_includes_common_locations() {
+        let dirs = probe_dirs();
+        assert!(dirs.iter().any(|d| d.contains("/opt/homebrew/bin")));
+        assert!(dirs.iter().any(|d| d.contains(".claude/local")));
     }
 }
