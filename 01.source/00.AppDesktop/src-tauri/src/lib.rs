@@ -25,6 +25,7 @@ pub fn run() {
             MacosLauncher::LaunchAgent,
             None, // no extra launch args
         ))
+        .plugin(tauri_plugin_dialog::init())
         .setup(|app| {
             let db_path = app.path().app_data_dir()?.join("tasks.db");
             let pool = tauri::async_runtime::block_on(db::init_pool(db_path))?;

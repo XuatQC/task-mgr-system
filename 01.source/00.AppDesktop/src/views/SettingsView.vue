@@ -125,16 +125,14 @@
             </div>
           </section>
 
-          <!-- DATA (visual — TODO backend) -->
+          <!-- DATA -->
           <section v-show="panel === 'data'">
-            <!-- TODO(backend): open-folder / backup / clear-cache need Tauri commands + real paths & sizes. -->
             <div class="card">
               <div class="card-h">{{ t('settings.dataLocal') }}</div>
               <div class="card-b">
-                <div class="row"><div><div class="lbl">{{ t('settings.database') }}</div><div class="d mono">$APPDATA/TaskManager/app.db</div></div><button class="btn">{{ t('settings.openFolder') }}</button></div>
-                <div class="row"><div><div class="lbl">{{ t('settings.rawJson') }}</div><div class="d mono">$APPDATA/TaskManager/raw</div></div><button class="btn">{{ t('settings.openFolder') }}</button></div>
-                <div class="row"><div><div class="lbl">{{ t('settings.backupDb') }}</div><div class="d">{{ t('settings.backupDbDesc') }}</div></div><button class="btn">{{ t('settings.backupNow') }}</button></div>
-                <div class="row"><div><div class="lbl">{{ t('settings.clearCache') }}</div><div class="d">{{ t('settings.clearCacheDesc') }}</div></div><button class="btn danger">{{ t('settings.clearBtn') }}</button></div>
+                <div class="row"><div><div class="lbl">{{ t('settings.database') }}</div><div class="d mono">{{ settings.dbPath || '—' }}</div><div class="d">{{ t('settings.dbSize') }}: {{ dbSizeLabel }}</div></div><button class="btn" @click="settings.openFolder()">{{ t('settings.openFolder') }}</button></div>
+                <div class="row"><div><div class="lbl">{{ t('settings.backupDb') }}</div><div class="d">{{ t('settings.backupDbDesc') }}</div></div><button class="btn" @click="onBackup">{{ t('settings.backupNow') }}</button></div>
+                <div class="row"><div><div class="lbl">{{ t('settings.clearCache') }}</div><div class="d">{{ t('settings.clearCacheDesc') }}</div></div><button class="btn danger" @click="onClearCache">{{ t('settings.clearBtn') }}</button></div>
               </div>
             </div>
           </section>
@@ -166,6 +164,7 @@ import { useAuthStore } from '../stores/auth'
 import { useSettingsStore } from '../stores/settings'
 import { changeMasterPassword } from '../api/sources'
 import { enable, isEnabled, disable } from '@tauri-apps/plugin-autostart'
+import { save, confirm } from '@tauri-apps/plugin-dialog'
 
 const { t, locale } = useI18n()
 const router = useRouter()
@@ -200,6 +199,13 @@ const toast = ref('')
 const pw = reactive({ current: '', next: '', confirm: '' })
 const pwError = ref('')
 
+const dbSizeLabel = computed(() => {
+  const b = settings.dbSize
+  if (b < 1024) return `${b} B`
+  if (b < 1024 * 1024) return `${(b / 1024).toFixed(1)} KB`
+  return `${(b / (1024 * 1024)).toFixed(1)} MB`
+})
+
 async function setLocale(l: 'vi' | 'ja') {
   await settings.setLanguage(l)
 }
@@ -232,6 +238,20 @@ async function toggleAutostart() {
     if (autostartOn.value) { await disable(); autostartOn.value = false }
     else { await enable(); autostartOn.value = true }
   } catch (e) { flash(String(e)) }
+}
+
+async function onBackup() {
+  const ts = new Date().toISOString().replace(/[:.]/g, '-')
+  const path = await save({ defaultPath: `tasks-backup-${ts}.db`, filters: [{ name: 'SQLite', extensions: ['db'] }] })
+  if (!path) return
+  await settings.backup(path)
+  flash(t('settings.backupDone'))
+}
+async function onClearCache() {
+  if (!(await confirm(t('settings.clearCacheConfirm')))) return
+  const n = await settings.runClearCache(90)
+  await settings.loadDbInfo()
+  flash(t('settings.clearCacheDone', { n }))
 }
 
 async function onChangePw() {
