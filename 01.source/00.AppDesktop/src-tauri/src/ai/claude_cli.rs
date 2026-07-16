@@ -30,15 +30,34 @@ fn strip_fences(s: &str) -> &str {
 pub(crate) fn parse_response(stdout: &str) -> AppResult<Vec<TranslatedItem>> {
     let envelope: serde_json::Value = serde_json::from_str(stdout.trim())
         .map_err(|e| AppError::Invalid(format!("claude json envelope: {e}")))?;
+    if envelope["is_error"].as_bool() == Some(true) {
+        return Err(AppError::Tool(format!(
+            "claude reported an error: {}",
+            envelope["result"].as_str().unwrap_or("unknown error")
+        )));
+    }
     let inner = envelope["result"]
         .as_str()
         .ok_or_else(|| AppError::Invalid("claude envelope missing `result`".into()))?;
-    if envelope["is_error"] == serde_json::Value::Bool(true) {
-        return Err(AppError::Tool(format!("claude reported an error: {inner}")));
-    }
     let items: Vec<TranslatedItem> = serde_json::from_str(strip_fences(inner))
         .map_err(|e| AppError::Invalid(format!("claude result not translation JSON: {e}")))?;
     Ok(items)
+}
+
+/// Ensure Claude returned a translation for every requested id (spec §7).
+pub(crate) fn ensure_all_ids_present(
+    items: &[TranslateItem],
+    result: &[TranslatedItem],
+) -> AppResult<()> {
+    for item in items {
+        if !result.iter().any(|r| r.id == item.id) {
+            return Err(AppError::Invalid(format!(
+                "claude omitted translation for id `{}`",
+                item.id
+            )));
+        }
+    }
+    Ok(())
 }
 
 use crate::ai::Translator;
@@ -128,7 +147,9 @@ impl Translator for ClaudeCliTranslator {
             let err: String = String::from_utf8_lossy(&out.stderr).chars().take(300).collect();
             return Err(AppError::Tool(format!("claude exited with error: {err}")));
         }
-        parse_response(&String::from_utf8_lossy(&out.stdout))
+        let result = parse_response(&String::from_utf8_lossy(&out.stdout))?;
+        ensure_all_ids_present(items, &result)?;
+        Ok(result)
     }
 }
 
@@ -167,6 +188,21 @@ mod tests {
     fn parse_response_errors_on_bad_envelope() {
         assert!(parse_response("not json").is_err());
         assert!(parse_response(r#"{"no_result":1}"#).is_err());
+    }
+
+    #[test]
+    fn ensure_all_ids_present_errors_on_missing() {
+        let items = vec![
+            TranslateItem { id: "title".into(), text: "a".into() },
+            TranslateItem { id: "desc".into(), text: "b".into() },
+        ];
+        let full = vec![
+            TranslatedItem { id: "title".into(), translated: "x".into() },
+            TranslatedItem { id: "desc".into(), translated: "y".into() },
+        ];
+        assert!(ensure_all_ids_present(&items, &full).is_ok());
+        let missing = vec![TranslatedItem { id: "title".into(), translated: "x".into() }];
+        assert!(ensure_all_ids_present(&items, &missing).is_err());
     }
 
     #[test]
