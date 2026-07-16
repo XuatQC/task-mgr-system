@@ -30,6 +30,25 @@ pub async fn set_status(pool: &SqlitePool, id: i64, status: &str) -> AppResult<(
     Ok(())
 }
 
+/// Fetch a single task by id (used to resolve issueKey/source for Backlog commands).
+pub async fn get_task(pool: &SqlitePool, id: i64) -> AppResult<Option<Task>> {
+    Ok(sqlx::query_as::<_, Task>("SELECT * FROM tasks WHERE id=?")
+        .bind(id)
+        .fetch_optional(pool)
+        .await?)
+}
+
+/// Update just the cached title (after pushing a translated title to the source).
+pub async fn set_title(pool: &SqlitePool, id: i64, title: &str) -> AppResult<()> {
+    sqlx::query("UPDATE tasks SET title=?, updated_at=? WHERE id=?")
+        .bind(title)
+        .bind(now())
+        .bind(id)
+        .execute(pool)
+        .await?;
+    Ok(())
+}
+
 pub async fn delete_todo(pool: &SqlitePool, id: i64) -> AppResult<()> {
     sqlx::query("DELETE FROM tasks WHERE id=? AND source='manual'")
         .bind(id)
@@ -287,6 +306,41 @@ mod tests {
         .await
         .unwrap();
         assert_eq!(t2.len(), 1, "task done phải giữ nguyên, không sống lại");
+    }
+
+    #[tokio::test]
+    async fn get_task_and_set_title() {
+        let p = pool("get_set_title").await;
+        let pid = crate::repository::projects::upsert_project(&p, "backlog", "PROJ", "Project", None)
+            .await
+            .unwrap();
+        upsert_from_source(
+            &p,
+            &SourceTaskInput {
+                source: "backlog".into(),
+                external_id: "PROJ-1".into(),
+                project_id: pid,
+                title: "orig".into(),
+                description: None,
+                url: None,
+                priority: None,
+                due_date: None,
+                relation: "assigned".into(),
+                source_status_closed: false,
+                source_updated: None,
+            },
+        )
+        .await
+        .unwrap();
+        let all = list_tasks(&p, TaskFilter { source: Some("backlog".into()), ..Default::default() })
+            .await
+            .unwrap();
+        let id = all[0].id;
+        let got = get_task(&p, id).await.unwrap().unwrap();
+        assert_eq!(got.external_id.as_deref(), Some("PROJ-1"));
+        set_title(&p, id, "orig / dịch").await.unwrap();
+        assert_eq!(get_task(&p, id).await.unwrap().unwrap().title, "orig / dịch");
+        assert!(get_task(&p, 999_999).await.unwrap().is_none());
     }
 
     #[tokio::test]
