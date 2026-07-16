@@ -47,4 +47,49 @@ describe('AddConnectorView', () => {
     // Notion stays disabled / not selectable.
     expect(w.find('[data-test=src-notion].disabled').exists()).toBe(true)
   })
+
+  it('step 2: Backlog test saves config+secret then calls test_connection_cmd', async () => {
+    const w = mountWizard()
+    await w.find('[data-test=field-space_url]').setValue('https://acme.backlog.com')
+    await w.find('[data-test=field-api_token]').setValue('bl-secret')
+    await w.find('[data-test=test-conn]').trigger('click')
+    await flushPromises()
+
+    const saveCall = invoke.mock.calls.find((c) => c[0] === 'save_source_config_cmd')
+    expect(saveCall).toBeTruthy()
+    const args = saveCall![1] as { source: string; secret: string | null; configJson: string }
+    expect(args.source).toBe('backlog')
+    expect(args.secret).toBe('bl-secret')
+    expect(JSON.parse(args.configJson).space_url).toBe('https://acme.backlog.com')
+
+    expect(invoke.mock.calls.some((c) => c[0] === 'test_connection_cmd' && (c[1] as any).source === 'backlog')).toBe(true)
+    expect(w.find('[data-test=conn-ok]').exists()).toBe(true)
+  })
+
+  it('step 2: a failing test surfaces the error and does not show ok', async () => {
+    invoke.mockImplementation((cmd: string, _a?: unknown) => {
+      if (cmd === 'test_connection_cmd') return Promise.reject('unauthorized')
+      return Promise.resolve(defaultInvoke(cmd))
+    })
+    const w = mountWizard()
+    await w.find('[data-test=field-space_url]').setValue('https://acme.backlog.com')
+    await w.find('[data-test=field-api_token]').setValue('bad')
+    await w.find('[data-test=test-conn]').trigger('click')
+    await flushPromises()
+    expect(w.find('[data-test=conn-ok]').exists()).toBe(false)
+    expect(w.find('[data-test=conn-error]').text()).toContain('unauthorized')
+  })
+
+  it('step 2: a Locked error routes to /unlock', async () => {
+    invoke.mockImplementation((cmd: string) => {
+      if (cmd === 'save_source_config_cmd') return Promise.reject('locked: master password required')
+      return Promise.resolve(defaultInvoke(cmd))
+    })
+    const w = mountWizard()
+    await w.find('[data-test=field-space_url]').setValue('https://acme.backlog.com')
+    await w.find('[data-test=field-api_token]').setValue('x')
+    await w.find('[data-test=test-conn]').trigger('click')
+    await flushPromises()
+    expect(push).toHaveBeenCalledWith('/unlock')
+  })
 })

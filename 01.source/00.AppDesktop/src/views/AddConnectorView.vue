@@ -1,23 +1,97 @@
 <script setup lang="ts">
 // TODO(backend): This wizard is UI-only. Wire step 2 (credential) to sources store save() + test_connection_cmd, step 3/4 to save_source_config_cmd, and step 5 to sync_now_cmd + a real progress stream. Currently all steps use local state and a simulated initial-sync animation.
-import { ref } from 'vue'
+import { ref, reactive, computed } from 'vue'
 import { RouterLink, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
-import { type SourceId } from '../stores/sources'
+import { useSourcesStore, type SourceId } from '../stores/sources'
+import { syncNow } from '../api/sync'
+import { connectGoogle, type SaveSourcePayload } from '../api/sources'
 
 const { t } = useI18n()
 const router = useRouter()
+const sources = useSourcesStore()
 
 const MAX = 5
 const cur = ref(1)
+const busy = ref(false)
 
 // Step 1 — source picker
 const selectedSrc = ref<SourceId>('backlog')
 
-// Step 2 — credential
-const spaceUrl = ref('https://ssv-project.backlog.com')
-const apiToken = ref('••••••••••••••••••••')
-const connOk = ref(false)
+// Step 2 — per-source credential fields (no defaults; nothing persisted locally)
+const fields = reactive({
+  space_url: '',
+  api_token: '',
+  github_token: '',
+  client_id: '',
+  client_secret: '',
+})
+
+// Step 5
+const syncing = ref(false)
+const syncError = ref('')
+
+function pollMinutes(): number {
+  const n = Number(poll.value)
+  return Number.isFinite(n) && n > 0 ? n : 15
+}
+
+// Build the backend payload for the selected source.
+function buildPayload(enabled: boolean): SaveSourcePayload {
+  const src = selectedSrc.value
+  if (src === 'backlog') {
+    return {
+      source: 'backlog',
+      enabled,
+      config_json: JSON.stringify({ space_url: fields.space_url, poll_minutes: pollMinutes() }),
+      secret: fields.api_token || null,
+    }
+  }
+  if (src === 'github') {
+    return {
+      source: 'github',
+      enabled,
+      config_json: JSON.stringify({ poll_minutes: pollMinutes() }),
+      secret: fields.github_token || null,
+    }
+  }
+  // google — token provisioned by connect_google_cmd; keep it with secret:null
+  return {
+    source: 'google',
+    enabled,
+    config_json: JSON.stringify({ client_id: fields.client_id, poll_minutes: pollMinutes() }),
+    secret: null,
+  }
+}
+
+function routeIfLocked(e: unknown): boolean {
+  if (String(e).toLowerCase().includes('locked')) {
+    router.push('/unlock')
+    return true
+  }
+  return false
+}
+
+const connResult = computed(() => sources.testResult[selectedSrc.value] ?? null)
+const connError = computed(() => sources.errors[selectedSrc.value] ?? '')
+
+// Persist creds (backend test reads saved config/secret) then run the test.
+async function testConnection() {
+  if (busy.value) return
+  busy.value = true
+  try {
+    await sources.save(buildPayload(false))
+    await sources.test(selectedSrc.value) // sets testResult/errors; rethrows on fail
+  } catch (e) {
+    routeIfLocked(e) // non-locked errors already surfaced via store.errors
+  } finally {
+    busy.value = false
+  }
+}
+
+async function onConnectGoogle() {
+  /* implemented in Task 5 */
+}
 
 // Step 3 — projects
 const projects = ref([
@@ -35,10 +109,6 @@ const notifyNew = ref(true)
 // Step 5 — progress
 const progress = ref(0)
 const done = ref(false)
-
-function testConnection() {
-  connOk.value = true
-}
 
 function startSync() {
   done.value = false
@@ -142,27 +212,53 @@ function finish() {
           <div v-show="cur === 2" class="pane">
             <h3>{{ t('wizard.s2title') }}</h3>
             <p class="lead">{{ t('wizard.s2lead') }}</p>
-            <div class="field">
-              <label>{{ t('wizard.spaceUrl') }}</label>
-              <input
-                v-model="spaceUrl"
-                class="input"
-                placeholder="https://ssv-project.backlog.com"
-              />
-            </div>
-            <div class="field">
-              <label>{{ t('wizard.apiToken') }}</label>
-              <input v-model="apiToken" class="input" type="password" />
-              <div class="secret">
-                <span>🔐</span> {{ t('wizard.willSave') }} <b>keychain://backlog/api-token</b>
+
+            <!-- Backlog -->
+            <template v-if="selectedSrc === 'backlog'">
+              <div class="field">
+                <label>{{ t('wizard.spaceUrl') }}</label>
+                <input v-model="fields.space_url" data-test="field-space_url" class="input"
+                       placeholder="https://your-space.backlog.com" />
               </div>
+              <div class="field">
+                <label>{{ t('wizard.apiToken') }}</label>
+                <input v-model="fields.api_token" data-test="field-api_token" class="input" type="password" />
+              </div>
+            </template>
+
+            <!-- GitHub -->
+            <template v-else-if="selectedSrc === 'github'">
+              <div class="field">
+                <label>{{ t('source.field.token') }}</label>
+                <input v-model="fields.github_token" data-test="field-github_token" class="input" type="password" />
+              </div>
+            </template>
+
+            <!-- Google (OAuth — see Task 5) -->
+            <template v-else>
+              <div class="field">
+                <label>{{ t('source.field.clientId') }}</label>
+                <input v-model="fields.client_id" data-test="field-client_id" class="input" />
+              </div>
+              <div class="field">
+                <label>{{ t('source.field.clientSecret') }}</label>
+                <input v-model="fields.client_secret" data-test="field-client_secret" class="input" type="password" />
+              </div>
+              <button class="btn" data-test="connect-google" :disabled="busy" @click="onConnectGoogle">
+                {{ t('source.field.connectGoogle') }}
+              </button>
+              <div class="note" style="margin-top: 12px"><span class="i">ℹ</span><span>{{ t('wizard.googleNote') }}</span></div>
+            </template>
+
+            <!-- Test row (backlog / github) -->
+            <div v-if="selectedSrc !== 'google'" class="test-row">
+              <button class="btn" data-test="test-conn" :disabled="busy" @click="testConnection">
+                {{ t('wizard.testConn') }}
+              </button>
+              <span v-if="connResult === 'ok'" class="conn-ok" data-test="conn-ok">{{ t('wizard.connOk') }}</span>
+              <span v-else-if="connResult === 'error'" class="err" data-test="conn-error">{{ connError }}</span>
             </div>
-            <div class="test-row">
-              <button class="btn" @click="testConnection">{{ t('wizard.testConn') }}</button>
-              <span v-show="connOk" class="conn-ok"
-                >{{ t('wizard.connOk') }} · 3 project khả dụng</span
-              >
-            </div>
+
             <div class="note" style="margin-top: 22px">
               <span class="i">ℹ</span><span>{{ t('wizard.s2note') }}</span>
             </div>
