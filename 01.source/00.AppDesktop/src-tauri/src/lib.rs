@@ -52,6 +52,12 @@ pub fn run() {
             commands::settings::save_source_config_cmd,
             commands::settings::test_connection_cmd,
             commands::settings::get_source_config_cmd,
+            commands::settings::get_settings_cmd,
+            commands::settings::set_setting_cmd,
+            commands::settings::open_data_folder_cmd,
+            commands::settings::db_info_cmd,
+            commands::settings::backup_db_cmd,
+            commands::settings::clear_cache_cmd,
             commands::oauth::connect_google_cmd,
         ])
         .run(tauri::generate_context!())

@@ -1,6 +1,7 @@
 use crate::error::{AppError, AppResult};
 use crate::Vault;
 use sqlx::SqlitePool;
+use tauri::Manager;
 use tauri::State;
 
 /// Snapshot the derived key from the vault, or fail with `Locked`.
@@ -80,4 +81,68 @@ pub async fn get_source_config_cmd(
             }))
         }
     }
+}
+
+/// Typed settings snapshot for the frontend (theme/timezone/language/poll/tray).
+#[tauri::command]
+pub async fn get_settings_cmd(
+    pool: State<'_, SqlitePool>,
+) -> AppResult<crate::repository::settings::AppSettings> {
+    crate::repository::settings::get_settings(&pool).await
+}
+
+/// Upsert a single settings key into app_meta. Whitelisted keys only.
+#[tauri::command]
+pub async fn set_setting_cmd(
+    key: String,
+    value: String,
+    pool: State<'_, SqlitePool>,
+) -> AppResult<()> {
+    const ALLOWED: &[&str] = &["theme", "timezone", "language", "poll_minutes", "tray_enabled"];
+    if !ALLOWED.contains(&key.as_str()) {
+        return Err(AppError::Invalid(format!("unknown setting key: {key}")));
+    }
+    crate::repository::settings::set_setting(&pool, &key, &value).await
+}
+
+/// Reveal the app data directory in the OS file manager.
+#[tauri::command]
+pub async fn open_data_folder_cmd(app: tauri::AppHandle) -> AppResult<()> {
+    let dir = app
+        .path()
+        .app_data_dir()
+        .map_err(|e| AppError::Invalid(e.to_string()))?;
+    tauri_plugin_opener::open_path(dir.to_string_lossy().to_string(), None::<String>)
+        .map_err(|e| AppError::Invalid(e.to_string()))
+}
+
+/// Real DB path + size for the UI.
+#[tauri::command]
+pub async fn db_info_cmd(
+    app: tauri::AppHandle,
+    pool: State<'_, SqlitePool>,
+) -> AppResult<crate::repository::settings::DbInfo> {
+    let db_path = app
+        .path()
+        .app_data_dir()
+        .map_err(|e| AppError::Invalid(e.to_string()))?
+        .join("tasks.db");
+    crate::repository::settings::db_info(&pool, &db_path).await
+}
+
+/// Copy tasks.db to a caller-provided destination path (from the UI save dialog).
+#[tauri::command]
+pub async fn backup_db_cmd(dest_path: String, app: tauri::AppHandle) -> AppResult<()> {
+    let src = app
+        .path()
+        .app_data_dir()
+        .map_err(|e| AppError::Invalid(e.to_string()))?
+        .join("tasks.db");
+    crate::repository::settings::backup_file(&src, std::path::Path::new(&dest_path)).await
+}
+
+/// Delete stale archived synced tasks older than `days`. Returns count deleted.
+#[tauri::command]
+pub async fn clear_cache_cmd(days: i64, pool: State<'_, SqlitePool>) -> AppResult<u64> {
+    crate::repository::settings::clear_cache(&pool, days).await
 }
