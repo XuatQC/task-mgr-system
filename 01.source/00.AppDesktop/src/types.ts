@@ -10,3 +10,12 @@ export interface Task {
 }
 export interface NewTodo { title: string; description?: string; project_id?: number; priority?: string; due_date?: string }
 export interface TaskFilter { project_id?: number; source?: string; status?: string; relation?: string; search?: string }
+export interface AppSettings {
+  theme: 'system' | 'light' | 'dark'
+  timezone: string
+  language: 'ja' | 'vi'
+  poll_minutes: number
+  tray_enabled: boolean
+}
+export interface DbInfo { path: string; size_bytes: number }
+export type SettingKey = 'theme' | 'timezone' | 'language' | 'poll_minutes' | 'tray_enabled'
