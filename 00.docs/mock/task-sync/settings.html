@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Mock — Settings</title>
+<style>
+  :root{
+    --bg:#f4f5f7;--surface:#fff;--surface-2:#fafbfc;--border:#e3e6ea;--border-strong:#d0d5db;
+    --text:#1a1f27;--text-2:#5b6472;--text-3:#8a93a2;--brand:#3b6fe0;--brand-weak:#e9f0ff;
+    --green:#1f9d55;--green-weak:#e6f6ec;--amber:#c47f16;--amber-weak:#fdf3e0;--red:#d0392b;--red-weak:#fceceb;
+    --purple:#7a5bf0;--gray-weak:#eef0f3;--radius:10px;--shadow:0 1px 2px rgba(20,30,50,.06),0 4px 16px rgba(20,30,50,.06);
+    --font:-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;--mono:ui-monospace,Menlo,Consolas,monospace;
+  }
+  @media(prefers-color-scheme:dark){:root{--bg:#14171c;--surface:#1c2027;--surface-2:#21262e;--border:#2c323b;--border-strong:#3a414c;--text:#e8ebef;--text-2:#a9b2be;--text-3:#7b8493;--brand:#6b93f0;--brand-weak:#23304d;--green:#4ac57e;--green-weak:#1a3527;--amber:#e0a94a;--amber-weak:#3a2f18;--red:#ef6a5c;--red-weak:#3a201d;--purple:#9b82f5;--gray-weak:#262b33;--shadow:0 1px 2px rgba(0,0,0,.3),0 4px 16px rgba(0,0,0,.3);}}
+  *{box-sizing:border-box;margin:0;padding:0;}
+  body{font-family:var(--font);background:var(--bg);color:var(--text);font-size:14px;line-height:1.5;-webkit-font-smoothing:antialiased;height:100vh;display:flex;flex-direction:column;overflow:hidden;}
+  a{text-decoration:none;color:inherit;}
+  .gbar{display:flex;align-items:center;gap:4px;background:var(--surface);border-bottom:1px solid var(--border);color:var(--text);padding:0 16px;height:48px;flex-shrink:0;}
+  .gbar .glogo{width:26px;height:26px;border-radius:6px;background:linear-gradient(135deg,var(--brand),var(--purple));color:#fff;display:grid;place-items:center;font-weight:700;font-size:14px;margin-right:10px;}
+  .gbar .gl{color:var(--text-2);font-size:13.5px;font-weight:550;padding:8px 11px;border-radius:7px;text-decoration:none;}
+  .gbar .gl:hover{background:var(--gray-weak);color:var(--text);}
+  .gbar .gl.on{background:var(--brand-weak);color:var(--brand);font-weight:650;}
+  .gbar .gsearch{margin-left:auto;background:var(--surface-2);border:1px solid var(--border-strong);border-radius:20px;padding:7px 14px;color:var(--text);font-size:12.5px;width:220px;}
+  .gbar .gsearch::placeholder{color:var(--text-3);}
+  .gbar .gicon{width:34px;height:34px;border-radius:8px;display:grid;place-items:center;font-size:16px;color:var(--text-2);cursor:pointer;position:relative;margin-left:6px;text-decoration:none;}
+  .gbar .gicon:hover{background:var(--gray-weak);color:var(--text);}
+  .gbar .gicon.on{background:var(--brand-weak);color:var(--brand);}
+  .gbar .gicon .dot-badge{position:absolute;top:4px;right:4px;min-width:15px;height:15px;padding:0 3px;border-radius:20px;background:var(--red);color:#fff;font-size:9.5px;font-weight:700;display:grid;place-items:center;border:1.5px solid var(--surface);}
+  .gbar .gspace{display:flex;align-items:center;gap:7px;margin-left:10px;font-size:12.5px;font-weight:600;color:var(--text-2);}
+  .gbar .gav{width:28px;height:28px;border-radius:50%;background:var(--purple);color:#fff;display:grid;place-items:center;font-size:11px;font-weight:700;margin-left:10px;}
+
+  .main{display:flex;flex-direction:column;overflow:hidden;flex:1;}
+  .topbar{display:flex;align-items:center;gap:14px;padding:16px 24px;border-bottom:1px solid var(--border);background:var(--surface);}
+  .topbar h1{font-size:17px;font-weight:650;}.topbar .meta{font-size:12px;color:var(--text-3);}
+  .content{padding:22px 24px 40px;overflow-y:auto;}
+
+  .set-wrap{display:grid;grid-template-columns:212px 1fr;gap:24px;max-width:920px;}
+  .set-nav{display:flex;flex-direction:column;gap:2px;position:sticky;top:0;height:max-content;}
+  .sn{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:8px;color:var(--text-2);font-size:13.5px;font-weight:550;cursor:pointer;}
+  .sn:hover{background:var(--gray-weak);color:var(--text);}
+  .sn.active{background:var(--brand-weak);color:var(--brand);font-weight:650;}
+  .sn .ic{width:18px;text-align:center;}
+
+  .panel{display:none;} .panel.active{display:block;}
+  .card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);box-shadow:var(--shadow);margin-bottom:18px;overflow:hidden;}
+  .card-h{padding:13px 16px;border-bottom:1px solid var(--border);font-size:13.5px;font-weight:650;}
+  .card-b{padding:8px 16px 16px;}
+  .row{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:13px 0;border-bottom:1px solid var(--border);}
+  .row:last-child{border-bottom:none;}
+  .row .lbl{font-weight:600;font-size:13px;} .row .d{font-size:11.5px;color:var(--text-3);margin-top:2px;max-width:420px;}
+  .switch{width:42px;height:24px;border-radius:20px;background:var(--brand);position:relative;cursor:pointer;flex-shrink:0;}
+  .switch::after{content:"";position:absolute;width:19px;height:19px;border-radius:50%;background:#fff;top:2.5px;right:2.5px;transition:.15s;}
+  .switch.off{background:var(--border-strong);}.switch.off::after{right:auto;left:2.5px;}
+  .seg{display:inline-flex;border:1px solid var(--border-strong);border-radius:8px;overflow:hidden;flex-shrink:0;}
+  .seg button{border:none;background:var(--surface);padding:7px 13px;font-size:12.5px;font-weight:550;cursor:pointer;color:var(--text-2);font-family:inherit;border-right:1px solid var(--border);}
+  .seg button:last-child{border-right:none;} .seg button.on{background:var(--brand);color:#fff;}
+  .input{padding:8px 11px;border:1px solid var(--border-strong);border-radius:8px;font-size:13px;font-family:inherit;background:var(--surface-2);color:var(--text);min-width:220px;}
+  .input:focus{outline:none;border-color:var(--brand);background:var(--surface);}
+  .input.mono{font-family:var(--mono);font-size:12px;}
+  .secret{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--text-2);background:var(--green-weak);padding:8px 11px;border-radius:8px;}
+  .secret .ok{margin-left:auto;color:var(--green);font-weight:600;}
+  .btn{display:inline-flex;align-items:center;gap:7px;border:1px solid var(--border-strong);background:var(--surface);color:var(--text);padding:8px 13px;border-radius:8px;font-size:12.5px;font-weight:550;cursor:pointer;font-family:inherit;}
+  .btn:hover{background:var(--surface-2);} .btn.danger{color:var(--red);border-color:var(--red-weak);} .btn.danger:hover{background:var(--red-weak);}
+  .prov{display:inline-flex;align-items:center;gap:7px;font-size:12px;font-weight:600;background:#efeaff;color:var(--purple);padding:6px 11px;border-radius:8px;}
+  @media(prefers-color-scheme:dark){.prov{background:#2a2350;}}
+  .note{display:flex;gap:9px;font-size:11.5px;color:var(--text-2);background:var(--amber-weak);padding:10px 12px;border-radius:8px;margin-top:10px;}
+  .note .i{color:var(--amber);font-weight:700;}
+  .bar{height:8px;background:var(--gray-weak);border-radius:20px;overflow:hidden;max-width:300px;margin-top:6px;}
+  .bar>i{display:block;height:100%;width:42%;background:linear-gradient(90deg,var(--brand),var(--purple));border-radius:20px;}
+</style>
+</head>
+<body>
+<div class="gbar">
+  <div class="glogo">T</div>
+  <a class="gl" href="dashboard.html">Dashboard</a>
+  <a class="gl" href="reminder.html">Reminders</a>
+  <a class="gl" href="translation.html">Translation</a>
+  <a class="gl" href="index.html">Connectors</a>
+  <input class="gsearch" placeholder="🔍 Tìm trong Space…">
+  <a class="gicon" href="notifications.html" title="Notifications">🔔<span class="dot-badge">3</span></a>
+  <a class="gicon on" href="settings.html" title="Settings">⚙</a>
+  <div class="gspace">🏢 SSV Space</div>
+  <div class="gav">Me</div>
+</div>
+
+<main class="main">
+  <header class="topbar"><div><h1>Settings</h1><div class="meta">Cấu hình ứng dụng · desktop cục bộ</div></div></header>
+  <div class="content">
+    <div class="set-wrap">
+      <!-- Settings nav -->
+      <nav class="set-nav">
+        <div class="sn active" data-p="general" onclick="sw(this)"><span class="ic">⚙</span> Chung</div>
+        <div class="sn" data-p="ai" onclick="sw(this)"><span class="ic">🤖</span> AI Provider</div>
+        <div class="sn" data-p="calendar" onclick="sw(this)"><span class="ic">📅</span> Working Calendar</div>
+        <div class="sn" data-p="channels" onclick="sw(this)"><span class="ic">📡</span> Kênh thông báo</div>
+        <div class="sn" data-p="data" onclick="sw(this)"><span class="ic">💾</span> Dữ liệu &amp; Lưu trữ</div>
+        <div class="sn" data-p="about" onclick="sw(this)"><span class="ic">ℹ️</span> Cập nhật &amp; Giới thiệu</div>
+      </nav>
+
+      <!-- Panels -->
+      <div>
+        <!-- GENERAL -->
+        <section class="panel active" data-panel="general">
+          <div class="card">
+            <div class="card-h">Giao diện &amp; ngôn ngữ</div>
+            <div class="card-b">
+              <div class="row"><div><div class="lbl">Ngôn ngữ</div><div class="d">Ngôn ngữ hiển thị của app</div></div>
+                <div class="seg"><button class="on">Tiếng Việt</button><button>日本語</button><button>English</button></div></div>
+              <div class="row"><div><div class="lbl">Giao diện</div><div class="d">Sáng / Tối theo hệ thống</div></div>
+                <div class="seg"><button class="on">System</button><button>Light</button><button>Dark</button></div></div>
+              <div class="row"><div><div class="lbl">Timezone mặc định</div><div class="d">Dùng khi project chưa đặt riêng</div></div>
+                <input class="input" value="Asia/Tokyo"></div>
+            </div>
+          </div>
+          <div class="card">
+            <div class="card-h">Khởi động</div>
+            <div class="card-b">
+              <div class="row"><div><div class="lbl">Chạy cùng hệ điều hành</div><div class="d">Autostart — cần thiết để Reminder chạy nền</div></div><div class="switch"></div></div>
+              <div class="row"><div><div class="lbl">Thu nhỏ vào khay hệ thống (tray)</div><div class="d">Đóng cửa sổ = chạy nền thay vì thoát</div></div><div class="switch"></div></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- AI PROVIDER -->
+        <section class="panel" data-panel="ai">
+          <div class="card">
+            <div class="card-h">AI Provider (dùng cho Translation)</div>
+            <div class="card-b">
+              <div class="row"><div><div class="lbl">Provider</div><div class="d">Gọi trực tiếp từ máy — không qua server trung gian</div></div>
+                <div class="seg"><button class="on">Claude</button><button>OpenAI</button><button>Ollama (local)</button></div></div>
+              <div class="row"><div><div class="lbl">Model</div><div class="d">Model dùng để dịch</div></div><input class="input mono" value="claude-opus-4-8"></div>
+              <div class="row"><div style="flex:1"><div class="lbl">API Key</div><div class="d">Lưu trong OS keychain, không ghi vào DB</div>
+                  <div class="secret" style="margin-top:8px"><span>🔐</span> keychain://ai/claude-api-key <span class="ok">đã lưu</span></div></div>
+                <button class="btn">Đổi key…</button></div>
+              <div class="row"><div><div class="lbl">DPA no-train / no-retain</div><div class="d">Không dùng dữ liệu để huấn luyện</div></div><div class="switch"></div></div>
+              <div class="row"><div><div class="lbl">Redaction PII trước khi gửi</div><div class="d">Che email/thông tin nhạy cảm khỏi prompt</div></div><div class="switch"></div></div>
+            </div>
+          </div>
+          <div class="card">
+            <div class="card-h">Ngân sách</div>
+            <div class="card-b">
+              <div class="row"><div><div class="lbl">Budget cap / tháng</div><div class="d">Dừng dịch khi vượt hạn mức</div></div><input class="input" value="$20.00" style="min-width:120px"></div>
+              <div class="row"><div style="flex:1"><div class="lbl">Đã dùng tháng này</div><div class="d">$8.40 / $20.00</div><div class="bar"><i></i></div></div><span class="prov">🤖 Claude</span></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- WORKING CALENDAR -->
+        <section class="panel" data-panel="calendar">
+          <div class="card">
+            <div class="card-h">Lịch làm việc (dùng cho Reminder &amp; SLA)</div>
+            <div class="card-b">
+              <div class="row"><div><div class="lbl">Giờ làm việc</div><div class="d">Dùng để tính business-day cho near-deadline/overdue</div></div>
+                <div style="display:flex;gap:8px"><input class="input" value="09:00" style="min-width:80px"><span style="align-self:center">→</span><input class="input" value="18:00" style="min-width:80px"></div></div>
+              <div class="row"><div><div class="lbl">Bộ lịch nghỉ — Nhật (JP)</div><div class="d">Substitute holiday / Happy Monday</div></div><div class="switch"></div></div>
+              <div class="row"><div><div class="lbl">Bộ lịch nghỉ — Việt Nam (VN)</div><div class="d">Bao gồm Tết âm lịch</div></div><div class="switch"></div></div>
+              <div class="row"><div><div class="lbl">Cập nhật dữ liệu lịch</div><div class="d">Tần suất refresh danh sách ngày nghỉ</div></div>
+                <div class="seg"><button>Thủ công</button><button class="on">Hàng năm</button></div></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- CHANNELS -->
+        <section class="panel" data-panel="channels">
+          <div class="card">
+            <div class="card-h">Kênh gửi Reminder</div>
+            <div class="card-b">
+              <div class="row"><div><div class="lbl">OS Notification</div><div class="d">Toast desktop native</div></div><div class="switch"></div></div>
+              <div class="row"><div style="flex:1"><div class="lbl">Slack Webhook</div><div class="d">Gửi outbound (không cần server)</div>
+                  <input class="input mono" style="margin-top:8px;width:100%;min-width:0" value="https://hooks.slack.com/services/•••••••"></div></div>
+              <div class="row"><div><div class="lbl">Kênh mặc định</div><div class="d">Channel nhận nhắc chung</div></div><input class="input" value="#proj-alerts"></div>
+            </div>
+            <div class="card-b" style="padding-top:0"><div class="note"><span class="i">⚠</span><span>Reminder chỉ chạy khi app đang mở hoặc chạy nền (tray + autostart). Khi khởi động lại, app <b>catch-up scan</b> khoảng thời gian đã lỡ.</span></div></div>
+          </div>
+        </section>
+
+        <!-- DATA -->
+        <section class="panel" data-panel="data">
+          <div class="card">
+            <div class="card-h">Dữ liệu cục bộ</div>
+            <div class="card-b">
+              <div class="row"><div><div class="lbl">Database (SQLite)</div><div class="d mono">$APPDATA/TaskManager/app.db · 34 MB</div></div><button class="btn">Mở thư mục</button></div>
+              <div class="row"><div><div class="lbl">Raw JSON (audit / replay)</div><div class="d mono">$APPDATA/TaskManager/raw · 128 MB</div></div><button class="btn">Mở thư mục</button></div>
+              <div class="row"><div><div class="lbl">Sao lưu database</div><div class="d">Xuất bản sao .db để backup thủ công</div></div><button class="btn">Backup ngay</button></div>
+              <div class="row"><div><div class="lbl">Xoá cache dịch</div><div class="d">Xoá content-hash cache (giữ bản dịch đã lưu)</div></div><button class="btn danger">Xoá cache</button></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ABOUT -->
+        <section class="panel" data-panel="about">
+          <div class="card">
+            <div class="card-h">Cập nhật &amp; Giới thiệu</div>
+            <div class="card-b">
+              <div class="row"><div><div class="lbl">Phiên bản</div><div class="d mono">Task Manager Desktop 0.1.0 (MVP) · Tauri</div></div><button class="btn">Kiểm tra cập nhật</button></div>
+              <div class="row"><div><div class="lbl">Tự động cập nhật</div><div class="d">Tải &amp; cài bản mới khi khởi động</div></div><div class="switch"></div></div>
+              <div class="row"><div><div class="lbl">Giấy phép</div><div class="d">Nội bộ SSV · © 2026</div></div></div>
+            </div>
+          </div>
+        </section>
+      </div>
+    </div>
+  </div>
+</main>
+<script>
+  function sw(el){
+    document.querySelectorAll('.sn').forEach(s=>s.classList.remove('active'));
+    el.classList.add('active');
+    document.querySelectorAll('.panel').forEach(p=>p.classList.remove('active'));
+    document.querySelector('.panel[data-panel="'+el.dataset.p+'"]').classList.add('active');
+  }
+  document.querySelectorAll('.switch').forEach(s=>s.addEventListener('click',()=>s.classList.toggle('off')));
+  document.querySelectorAll('.seg').forEach(seg=>seg.querySelectorAll('button').forEach(b=>b.addEventListener('click',()=>{seg.querySelectorAll('button').forEach(x=>x.classList.remove('on'));b.classList.add('on');})));
+</script>
+</body>
+</html>

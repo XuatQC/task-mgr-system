@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Mock — Task Detail</title>
+<style>
+  :root{
+    --bg:#f4f5f7; --surface:#fff; --surface-2:#fafbfc; --border:#e3e6ea; --border-strong:#d0d5db;
+    --text:#1a1f27; --text-2:#5b6472; --text-3:#8a93a2; --brand:#3b6fe0; --brand-weak:#e9f0ff;
+    --green:#1f9d55; --green-weak:#e6f6ec; --amber:#c47f16; --amber-weak:#fdf3e0; --red:#d0392b; --red-weak:#fceceb;
+    --purple:#7a5bf0; --purple-weak:#efeaff; --gray-weak:#eef0f3; --radius:10px;
+    --shadow:0 1px 2px rgba(20,30,50,.06),0 4px 16px rgba(20,30,50,.06);
+    --font:-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+    --mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{ --bg:#14171c; --surface:#1c2027; --surface-2:#21262e; --border:#2c323b; --border-strong:#3a414c;
+      --text:#e8ebef; --text-2:#a9b2be; --text-3:#7b8493; --brand:#6b93f0; --brand-weak:#23304d;
+      --green:#4ac57e; --green-weak:#1a3527; --amber:#e0a94a; --amber-weak:#3a2f18; --red:#ef6a5c; --red-weak:#3a201d;
+      --purple:#9b82f5; --purple-weak:#2a2350; --gray-weak:#262b33; --shadow:0 1px 2px rgba(0,0,0,.3),0 4px 16px rgba(0,0,0,.3); }
+  }
+  *{box-sizing:border-box;margin:0;padding:0;}
+  body{font-family:var(--font);background:var(--bg);color:var(--text);font-size:14px;line-height:1.55;-webkit-font-smoothing:antialiased;height:100vh;display:flex;flex-direction:column;overflow:hidden;}
+  a{color:inherit;}
+
+  /* GLOBAL TOP BAR */
+  .gbar{display:flex;align-items:center;gap:4px;background:var(--surface);border-bottom:1px solid var(--border);color:var(--text);padding:0 16px;height:48px;flex-shrink:0;}
+  .gbar .glogo{width:26px;height:26px;border-radius:6px;background:linear-gradient(135deg,var(--brand),var(--purple));color:#fff;display:grid;place-items:center;font-weight:700;font-size:14px;margin-right:10px;}
+  .gbar .gl{color:var(--text-2);font-size:13.5px;font-weight:550;padding:8px 11px;border-radius:7px;text-decoration:none;}
+  .gbar .gl:hover{background:var(--gray-weak);color:var(--text);}
+  .gbar .gl.on{background:var(--brand-weak);color:var(--brand);font-weight:650;}
+  .gbar .gsearch{margin-left:auto;background:var(--surface-2);border:1px solid var(--border-strong);border-radius:20px;padding:7px 14px;color:var(--text);font-size:12.5px;width:220px;}
+  .gbar .gsearch::placeholder{color:var(--text-3);}
+  .gbar .gicon{width:34px;height:34px;border-radius:8px;display:grid;place-items:center;font-size:16px;color:var(--text-2);cursor:pointer;position:relative;margin-left:6px;text-decoration:none;}
+  .gbar .gicon:hover{background:var(--gray-weak);color:var(--text);}
+  .gbar .gspace{display:flex;align-items:center;gap:7px;margin-left:10px;font-size:12.5px;font-weight:600;color:var(--text-2);}
+  .gbar .gav{width:28px;height:28px;border-radius:50%;background:var(--purple);color:#fff;display:grid;place-items:center;font-size:11px;font-weight:700;margin-left:10px;}
+  .gbar .gicon .dot-badge{position:absolute;top:4px;right:4px;min-width:15px;height:15px;padding:0 3px;border-radius:20px;background:var(--red);color:#fff;font-size:9.5px;font-weight:700;display:grid;place-items:center;border:1.5px solid var(--surface);}
+
+  /* PROJECT HEADER BAR */
+  .pbar{display:flex;align-items:center;gap:12px;background:var(--surface);border-bottom:1px solid var(--border);padding:12px 18px;flex-shrink:0;}
+  .pbar .pico{width:30px;height:30px;border-radius:8px;background:linear-gradient(135deg,#3b6fe0,#7a5bf0);color:#fff;display:grid;place-items:center;font-weight:700;font-size:13px;}
+  .pbar .pname{font-size:16px;font-weight:700;} .pbar .pkey{font-size:12px;color:var(--text-3);font-weight:500;margin-left:2px;}
+  .spacer{flex:1;}
+  .members{display:flex;align-items:center;}
+  .members .m{width:28px;height:28px;border-radius:50%;border:2px solid var(--surface);display:grid;place-items:center;font-size:10.5px;font-weight:700;color:#fff;margin-left:-7px;}
+  .members .more{background:var(--gray-weak);color:var(--text-2);}
+
+  /* LAYOUT */
+  .wrap{flex:1;display:grid;grid-template-columns:196px 1fr;overflow:hidden;}
+  .pmenu{background:var(--surface);border-right:1px solid var(--border);display:flex;flex-direction:column;overflow-y:auto;}
+  .pm-item{display:flex;align-items:center;gap:12px;padding:11px 16px;color:var(--text-2);cursor:pointer;font-size:14px;font-weight:550;border-left:3px solid transparent;text-decoration:none;}
+  .pm-item:hover{background:var(--gray-weak);color:var(--text);}
+  .pm-item.active{background:var(--brand-weak);border-left-color:var(--brand);color:var(--brand);font-weight:650;}
+  .pm-item .ic{width:20px;text-align:center;font-size:15px;}
+  .pm-item .c{margin-left:auto;font-size:11px;font-weight:700;background:var(--gray-weak);color:var(--text-3);border-radius:20px;padding:1px 8px;}
+  .pm-item.active .c{background:var(--surface);color:var(--brand);}
+  .pm-add{margin:12px 14px;display:flex;align-items:center;justify-content:center;gap:8px;background:var(--brand);color:#fff;border:none;border-radius:8px;padding:10px;font-size:13px;font-weight:600;cursor:pointer;text-decoration:none;}
+  .pm-add:hover{filter:brightness(1.06);}
+  .pm-div{height:1px;background:var(--border);margin:8px 16px;}
+
+  .main{display:flex;flex-direction:column;overflow:hidden;min-width:0;}
+  .dtopbar{display:flex;align-items:center;gap:8px;padding:12px 24px;border-bottom:1px solid var(--border);background:var(--surface);font-size:12.5px;color:var(--text-3);flex-shrink:0;}
+  .dtopbar a{text-decoration:none;color:var(--text-3);} .dtopbar a:hover{color:var(--brand);}
+  .crumb-cur{color:var(--text);font-weight:600;}
+  .btn{display:inline-flex;align-items:center;gap:7px;border:1px solid var(--border-strong);background:var(--surface);color:var(--text);padding:7px 13px;border-radius:8px;font-size:12.5px;font-weight:550;cursor:pointer;font-family:inherit;text-decoration:none;}
+  .btn:hover{background:var(--surface-2);}
+
+  .content{overflow-y:auto;padding:24px;display:grid;grid-template-columns:1fr 340px;gap:22px;align-items:start;flex:1;min-width:0;}
+
+  /* Left column */
+  .head-row{display:flex;align-items:flex-start;gap:12px;margin-bottom:14px;}
+  .src-chip{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:600;padding:4px 10px;border-radius:7px;flex-shrink:0;}
+  .src-chip.github{background:#1a1f27;color:#fff;} @media(prefers-color-scheme:dark){.src-chip.github{background:#0d1117;border:1px solid var(--border);}}
+  h1.title{font-size:22px;font-weight:700;letter-spacing:-.4px;line-height:1.3;}
+  .id-line{font-family:var(--mono);font-size:12.5px;color:var(--text-3);margin-top:4px;}
+  .id-line a{color:var(--brand);text-decoration:none;} .id-line a:hover{text-decoration:underline;}
+
+  .badges{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0 22px;}
+  .badge{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:600;padding:5px 11px;border-radius:20px;}
+  .badge .lbl{color:var(--text-3);font-weight:500;}
+  .badge.status{background:var(--brand-weak);color:var(--brand);}
+  .badge.prio{background:var(--amber-weak);color:var(--amber);}
+  .badge.due{background:var(--red-weak);color:var(--red);}
+  .badge.plain{background:var(--gray-weak);color:var(--text-2);}
+
+  .card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);box-shadow:var(--shadow);margin-bottom:18px;}
+  .card-h{display:flex;align-items:center;gap:8px;padding:13px 16px;border-bottom:1px solid var(--border);font-size:13px;font-weight:650;}
+  .card-h .tag{margin-left:auto;font-size:11px;font-weight:600;color:var(--text-3);}
+  .card-b{padding:16px;}
+
+  .desc{font-size:13.5px;color:var(--text);} .desc p{margin-bottom:10px;}
+  .lang-tabs{display:flex;gap:6px;margin-bottom:12px;}
+  .lang-tab{font-size:12px;font-weight:600;padding:5px 11px;border-radius:7px;background:var(--gray-weak);color:var(--text-2);cursor:pointer;}
+  .lang-tab.on{background:var(--purple-weak);color:var(--purple);}
+  .tr-note{font-size:11.5px;color:var(--text-3);margin-top:10px;display:flex;align-items:center;gap:6px;}
+
+  /* Timeline */
+  .tl{position:relative;padding-left:6px;}
+  .tl-item{display:flex;gap:12px;padding-bottom:16px;position:relative;}
+  .tl-item:last-child{padding-bottom:0;}
+  .tl-item::before{content:"";position:absolute;left:8px;top:20px;bottom:-4px;width:2px;background:var(--border);}
+  .tl-item:last-child::before{display:none;}
+  .tl-dot{width:18px;height:18px;border-radius:50%;background:var(--surface);border:2px solid var(--border-strong);flex-shrink:0;display:grid;place-items:center;font-size:9px;z-index:1;}
+  .tl-dot.g{border-color:var(--green);color:var(--green);} .tl-dot.b{border-color:var(--brand);color:var(--brand);} .tl-dot.a{border-color:var(--amber);color:var(--amber);}
+  .tl-main{flex:1;} .tl-main .t{font-size:13px;font-weight:550;} .tl-main .m{font-size:11.5px;color:var(--text-3);margin-top:1px;}
+  .tl-main .payload{font-family:var(--mono);font-size:11.5px;color:var(--text-2);background:var(--surface-2);border:1px solid var(--border);border-radius:6px;padding:5px 9px;margin-top:5px;display:inline-block;}
+
+  /* Right column */
+  .side-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);box-shadow:var(--shadow);margin-bottom:16px;}
+  .side-h{padding:12px 15px;border-bottom:1px solid var(--border);font-size:12px;font-weight:650;text-transform:uppercase;letter-spacing:.4px;color:var(--text-3);display:flex;align-items:center;gap:7px;}
+  .side-b{padding:6px 15px 12px;}
+  .meta-row{display:flex;justify-content:space-between;gap:12px;padding:9px 0;border-bottom:1px solid var(--border);font-size:12.5px;}
+  .meta-row:last-child{border-bottom:none;}
+  .meta-row .k{color:var(--text-3);flex-shrink:0;} .meta-row .v{text-align:right;font-weight:550;}
+  .meta-row .v.mono{font-family:var(--mono);font-size:11.5px;}
+  .meta-row .v a{color:var(--brand);text-decoration:none;} .meta-row .v a:hover{text-decoration:underline;}
+
+  /* Mapping trace */
+  .map-row{display:grid;grid-template-columns:1fr auto 1fr;gap:8px;align-items:center;padding:9px 0;border-bottom:1px solid var(--border);font-size:12px;}
+  .map-row:last-child{border-bottom:none;}
+  .map-raw{font-family:var(--mono);font-size:11.5px;color:var(--text-2);background:var(--surface-2);border:1px solid var(--border);border-radius:5px;padding:3px 7px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+  .map-arrow{color:var(--text-3);font-size:13px;}
+  .map-canon{font-weight:600;}
+  .map-field{grid-column:1/-1;font-size:11px;color:var(--text-3);text-transform:uppercase;letter-spacing:.3px;font-weight:600;margin-top:8px;margin-bottom:-2px;}
+  .warn-note{display:flex;gap:8px;font-size:11.5px;color:var(--amber);background:var(--amber-weak);padding:9px 11px;border-radius:8px;margin:10px 15px 14px;}
+
+  .raw-btn{display:flex;align-items:center;gap:8px;width:calc(100% - 30px);margin:0 15px 14px;justify-content:center;padding:9px;border:1px dashed var(--border-strong);border-radius:8px;background:var(--surface-2);color:var(--text-2);font-size:12px;font-weight:550;cursor:pointer;font-family:inherit;}
+  .raw-btn:hover{border-color:var(--brand);color:var(--brand);}
+
+  @media (max-width:980px){ .content{grid-template-columns:1fr;} }
+</style>
+</head>
+<body>
+<!-- GLOBAL TOP BAR -->
+<div class="gbar">
+  <div class="glogo">T</div>
+  <a class="gl on" href="dashboard.html">Dashboard</a>
+  <a class="gl" href="reminder.html">Reminders</a>
+  <a class="gl" href="translation.html">Translation</a>
+  <a class="gl" href="index.html">Connectors</a>
+  <input class="gsearch" placeholder="🔍 Tìm trong Space…">
+  <a class="gicon" href="notifications.html" title="Notifications">🔔<span class="dot-badge">3</span></a>
+  <a class="gicon" href="settings.html" title="Settings">⚙</a>
+  <div class="gspace">🏢 SSV Space</div>
+  <div class="gav">Me</div>
+</div>
+
+<!-- PROJECT HEADER BAR -->
+<div class="pbar">
+  <div class="pico">CO</div>
+  <div><span class="pname">Core Platform</span> <span class="pkey">(CORE)</span></div>
+  <div class="spacer"></div>
+  <div class="members">
+    <div class="m" style="background:#3b6fe0">NA</div>
+    <div class="m" style="background:#1f9d55">TB</div>
+    <div class="m" style="background:#c47f16">LC</div>
+    <div class="m more">+5</div>
+  </div>
+  <a class="btn" href="index.html" style="margin-left:12px"><span>🔄</span> Sync now</a>
+</div>
+
+<!-- BODY -->
+<div class="wrap">
+  <!-- PROJECT MENU -->
+  <nav class="pmenu">
+    <a class="pm-add" href="#">＋ Add Task</a>
+    <a class="pm-item" href="project-home.html"><span class="ic">🏠</span> Home</a>
+    <a class="pm-item active" href="project-home.html"><span class="ic">📋</span> Tasks <span class="c">45</span></a>
+    <div class="pm-div"></div>
+    <a class="pm-item" href="project-home.html"><span class="ic">⏰</span> Reminders</a>
+    <a class="pm-item" href="project-home.html"><span class="ic">🌐</span> Translation</a>
+    <div class="pm-div"></div>
+    <a class="pm-item" href="project-home.html"><span class="ic">👥</span> Members</a>
+    <a class="pm-item" href="project-home.html"><span class="ic">⚙</span> Project Settings</a>
+  </nav>
+
+  <!-- MAIN -->
+  <main class="main">
+    <div class="dtopbar">
+      <a href="project-home.html">Tasks</a><span>›</span><span class="crumb-cur">#318</span>
+      <div class="spacer"></div>
+      <a class="btn" href="project-home.html">← Về danh sách Tasks</a>
+    </div>
+
+    <div class="content">
+      <!-- LEFT -->
+      <div class="col-main">
+        <div class="head-row">
+          <span class="src-chip github">GH GitHub</span>
+        </div>
+        <h1 class="title">Login screen crashes when refresh token expires mid-session</h1>
+        <div class="id-line">saishunkan/core#318 · <a href="#" onclick="return false">Mở trên GitHub ↗</a></div>
+
+        <div class="badges">
+          <span class="badge status"><span class="lbl">Status</span> In Progress</span>
+          <span class="badge prio"><span class="lbl">Priority</span> High</span>
+          <span class="badge due"><span class="lbl">Due</span> 2026-07-16 (còn 1 ngày)</span>
+          <span class="badge plain"><span class="lbl">Assignee</span> Nguyen V. A</span>
+          <span class="badge plain"><span class="lbl">Project</span> Core Platform</span>
+        </div>
+
+        <!-- Description with translation -->
+        <div class="card">
+          <div class="card-h">📝 Mô tả <span class="tag">nội dung gốc + bản dịch</span></div>
+          <div class="card-b">
+            <div class="lang-tabs">
+              <span class="lang-tab" onclick="setLang(this,'en')">EN (gốc)</span>
+              <span class="lang-tab on" onclick="setLang(this,'vi')">VI (dịch)</span>
+              <span class="lang-tab" onclick="setLang(this,'ja')">JA</span>
+            </div>
+            <div class="desc" id="descVi">
+              <p>Khi refresh token hết hạn giữa phiên làm việc, màn hình login bị crash thay vì điều hướng người dùng về trang đăng nhập.</p>
+              <p>Các bước tái hiện: (1) đăng nhập, (2) để idle tới khi token hết hạn, (3) thao tác bất kỳ → app crash.</p>
+            </div>
+            <div class="desc" id="descEn" style="display:none">
+              <p>When the refresh token expires mid-session, the login screen crashes instead of redirecting the user back to the sign-in page.</p>
+              <p>Steps to reproduce: (1) sign in, (2) idle until token expiry, (3) perform any action → app crashes.</p>
+            </div>
+            <div class="desc" id="descJa" style="display:none">
+              <p>リフレッシュトークンがセッション中に失効すると、サインイン画面にリダイレクトされず、ログイン画面がクラッシュする。</p>
+            </div>
+            <div class="tr-note">🌐 Dịch bởi <b>&nbsp;Translation Service</b>&nbsp; · content-hash khớp, dùng cache · bản người sửa được giữ (no-overwrite)</div>
+          </div>
+        </div>
+
+        <!-- History snapshot -->
+        <div class="card">
+          <div class="card-h">🕓 History snapshot <span class="tag">dựng từ task_event (append-only)</span></div>
+          <div class="card-b">
+            <div class="tl">
+              <div class="tl-item"><div class="tl-dot b">●</div><div class="tl-main"><div class="t">Status: Open → In Progress</div><div class="m">bởi Nguyen V. A · 09:41 hôm nay · qua incremental sync</div><div class="payload">task_event #4821 · type=status_change</div></div></div>
+              <div class="tl-item"><div class="tl-dot a">●</div><div class="tl-main"><div class="t">Assignee: (none) → Nguyen V. A</div><div class="m">bởi Tran T. B · hôm qua 16:10</div></div></div>
+              <div class="tl-item"><div class="tl-dot g">●</div><div class="tl-main"><div class="t">Due date đặt: 2026-07-16</div><div class="m">Projects v2 custom field · hôm qua 15:58</div></div></div>
+              <div class="tl-item"><div class="tl-dot">●</div><div class="tl-main"><div class="t">Task được tạo</div><div class="m">import initial sync · hôm qua 15:40</div><div class="payload">task_event #4790 · type=created</div></div></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- RIGHT -->
+      <div class="col-side">
+        <!-- TaskSource -->
+        <div class="side-card">
+          <div class="side-h">🔗 Nguồn đồng bộ (TaskSource)</div>
+          <div class="side-b">
+            <div class="meta-row"><span class="k">Source</span><span class="v">GitHub</span></div>
+            <div class="meta-row"><span class="k">External ID</span><span class="v mono">issue/318</span></div>
+            <div class="meta-row"><span class="k">Container key</span><span class="v mono">saishunkan/core</span></div>
+            <div class="meta-row"><span class="k">External URL</span><span class="v"><a href="#" onclick="return false">github.com/…/318 ↗</a></span></div>
+            <div class="meta-row"><span class="k">Revision</span><span class="v mono">v12</span></div>
+            <div class="meta-row"><span class="k">Đồng bộ gần nhất</span><span class="v">2 phút trước</span></div>
+            <div class="meta-row"><span class="k">Watermark</span><span class="v mono">09:42:11Z</span></div>
+          </div>
+          <button class="raw-btn">{ } Xem raw JSON đã lưu</button>
+        </div>
+
+        <!-- Mapping trace -->
+        <div class="side-card">
+          <div class="side-h">🔀 Mapping trace (raw → canonical)</div>
+          <div class="side-b">
+            <div class="map-field">Status</div>
+            <div class="map-row"><span class="map-raw">"in progress"</span><span class="map-arrow">→</span><span class="map-canon">In Progress</span></div>
+            <div class="map-field">Priority</div>
+            <div class="map-row"><span class="map-raw">field "High"</span><span class="map-arrow">→</span><span class="map-canon">High</span></div>
+            <div class="map-field">Due date</div>
+            <div class="map-row"><span class="map-raw">2026-07-16 (JST)</span><span class="map-arrow">→</span><span class="map-canon mono">…T15:00Z</span></div>
+            <div class="map-field">Assignee</div>
+            <div class="map-row"><span class="map-raw">gh:nguyenva</span><span class="map-arrow">→</span><span class="map-canon">Nguyen V. A</span></div>
+          </div>
+          <div class="warn-note">⚠ <span><b>Complexity / Role</b> = UNDERIVABLE từ GitHub → để null, không suy đoán (Phase 4 mới bổ sung).</span></div>
+        </div>
+
+        <!-- Identity -->
+        <div class="side-card">
+          <div class="side-h">👤 Identity federation</div>
+          <div class="side-b">
+            <div class="meta-row"><span class="k">Member</span><span class="v">Nguyen V. A</span></div>
+            <div class="meta-row"><span class="k">GitHub</span><span class="v mono">gh:nguyenva</span></div>
+            <div class="meta-row"><span class="k">Backlog</span><span class="v mono">bl:nguyen.va</span></div>
+            <div class="meta-row"><span class="k">Match</span><span class="v" style="color:var(--green)">confirmed</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </main>
+</div>
+
+<script>
+  function setLang(el,l){
+    document.querySelectorAll('.lang-tab').forEach(t=>t.classList.remove('on'));
+    el.classList.add('on');
+    document.getElementById('descVi').style.display = l==='vi'?'block':'none';
+    document.getElementById('descEn').style.display = l==='en'?'block':'none';
+    document.getElementById('descJa').style.display = l==='ja'?'block':'none';
+  }
+</script>
+</body>
+</html>

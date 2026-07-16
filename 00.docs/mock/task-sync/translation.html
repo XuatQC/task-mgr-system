@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Mock — Translation (Manual + Batch)</title>
+<style>
+  :root{
+    --bg:#f4f5f7;--surface:#fff;--surface-2:#fafbfc;--border:#e3e6ea;--border-strong:#d0d5db;
+    --text:#1a1f27;--text-2:#5b6472;--text-3:#8a93a2;--brand:#3b6fe0;--brand-weak:#e9f0ff;
+    --green:#1f9d55;--green-weak:#e6f6ec;--amber:#c47f16;--amber-weak:#fdf3e0;--red:#d0392b;--red-weak:#fceceb;
+    --purple:#7a5bf0;--purple-weak:#efeaff;--gray-weak:#eef0f3;--radius:10px;--shadow:0 1px 2px rgba(20,30,50,.06),0 4px 16px rgba(20,30,50,.06);
+    --font:-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;--mono:ui-monospace,Menlo,Consolas,monospace;
+  }
+  @media(prefers-color-scheme:dark){:root{--bg:#14171c;--surface:#1c2027;--surface-2:#21262e;--border:#2c323b;--border-strong:#3a414c;--text:#e8ebef;--text-2:#a9b2be;--text-3:#7b8493;--brand:#6b93f0;--brand-weak:#23304d;--green:#4ac57e;--green-weak:#1a3527;--amber:#e0a94a;--amber-weak:#3a2f18;--red:#ef6a5c;--red-weak:#3a201d;--purple:#9b82f5;--purple-weak:#2a2350;--gray-weak:#262b33;--shadow:0 1px 2px rgba(0,0,0,.3),0 4px 16px rgba(0,0,0,.3);}}
+  *{box-sizing:border-box;margin:0;padding:0;}
+  body{font-family:var(--font);background:var(--bg);color:var(--text);font-size:14px;line-height:1.5;-webkit-font-smoothing:antialiased;height:100vh;display:flex;flex-direction:column;overflow:hidden;}
+  .mock-tag{position:fixed;top:10px;right:12px;font-size:10.5px;font-weight:700;letter-spacing:.5px;color:var(--amber);background:var(--amber-weak);padding:3px 9px;border-radius:20px;z-index:40;}
+  .app{display:grid;grid-template-columns:232px 1fr;height:100vh;overflow:hidden;}
+  .sidebar{background:var(--surface);border-right:1px solid var(--border);display:flex;flex-direction:column;}
+  .brand{display:flex;align-items:center;gap:10px;padding:16px 18px;border-bottom:1px solid var(--border);}
+  .brand .logo{width:28px;height:28px;border-radius:7px;background:linear-gradient(135deg,var(--brand),var(--purple));display:grid;place-items:center;color:#fff;font-weight:700;font-size:15px;}
+  .brand .name{font-weight:650;font-size:14px;}.brand .sub{font-size:11px;color:var(--text-3);}
+  .nav{padding:10px;display:flex;flex-direction:column;gap:2px;flex:1;}
+  .nav-item{display:flex;align-items:center;gap:10px;padding:9px 12px;border-radius:8px;color:var(--text-2);cursor:pointer;font-size:13.5px;font-weight:500;text-decoration:none;}
+  .nav-item:hover{background:var(--gray-weak);color:var(--text);}
+  .nav-item.active{background:var(--brand-weak);color:var(--brand);font-weight:600;}
+  .nav-item .ic{width:18px;text-align:center;font-size:15px;}
+  .nav-item .badge{margin-left:auto;background:var(--red);color:#fff;font-size:10.5px;font-weight:700;border-radius:20px;padding:1px 6px;}
+  .nav-foot{padding:12px 16px;border-top:1px solid var(--border);font-size:11.5px;color:var(--text-3);}
+  .dot{width:7px;height:7px;border-radius:50%;display:inline-block;}
+  .gbar{display:flex;align-items:center;gap:4px;background:var(--surface);border-bottom:1px solid var(--border);color:var(--text);padding:0 16px;height:48px;flex-shrink:0;}
+  .gbar .glogo{width:26px;height:26px;border-radius:6px;background:linear-gradient(135deg,var(--brand),var(--purple));color:#fff;display:grid;place-items:center;font-weight:700;font-size:14px;margin-right:10px;}
+  .gbar .gl{color:var(--text-2);font-size:13.5px;font-weight:550;padding:8px 11px;border-radius:7px;text-decoration:none;}
+  .gbar .gl:hover{background:var(--gray-weak);color:var(--text);}
+  .gbar .gl.on{background:var(--brand-weak);color:var(--brand);font-weight:650;}
+  .gbar .gsearch{margin-left:auto;background:var(--surface-2);border:1px solid var(--border-strong);border-radius:20px;padding:7px 14px;color:var(--text);font-size:12.5px;width:220px;}
+  .gbar .gsearch::placeholder{color:var(--text-3);}
+  .gbar .gicon{width:34px;height:34px;border-radius:8px;display:grid;place-items:center;font-size:16px;color:var(--text-2);cursor:pointer;position:relative;margin-left:6px;text-decoration:none;}
+  .gbar .gicon:hover{background:var(--gray-weak);color:var(--text);}
+  .gbar .gicon.on{background:var(--brand-weak);color:var(--brand);}
+  .gbar .gicon .dot-badge{position:absolute;top:4px;right:4px;min-width:15px;height:15px;padding:0 3px;border-radius:20px;background:var(--red);color:#fff;font-size:9.5px;font-weight:700;display:grid;place-items:center;border:1.5px solid var(--surface);}
+  .gbar .gspace{display:flex;align-items:center;gap:7px;margin-left:10px;font-size:12.5px;font-weight:600;color:var(--text-2);}
+  .gbar .gav{width:28px;height:28px;border-radius:50%;background:var(--purple);color:#fff;display:grid;place-items:center;font-size:11px;font-weight:700;margin-left:10px;}
+  .main{display:flex;flex-direction:column;overflow:hidden;flex:1;}
+  .topbar{display:flex;align-items:center;gap:14px;padding:16px 24px;border-bottom:1px solid var(--border);background:var(--surface);}
+  .topbar h1{font-size:17px;font-weight:650;}.topbar .meta{font-size:12px;color:var(--text-3);}
+  .spacer{flex:1;}
+  .btn{display:inline-flex;align-items:center;gap:7px;border:1px solid var(--border-strong);background:var(--surface);color:var(--text);padding:8px 13px;border-radius:8px;font-size:13px;font-weight:550;cursor:pointer;font-family:inherit;text-decoration:none;}
+  .btn:hover{background:var(--surface-2);}.btn.primary{background:var(--brand);border-color:var(--brand);color:#fff;}
+  .btn.purple{background:var(--purple);border-color:var(--purple);color:#fff;}
+  .content{padding:20px 24px 40px;overflow-y:auto;}
+
+  /* budget bar */
+  .budget{display:flex;align-items:center;gap:16px;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:14px 18px;margin-bottom:18px;box-shadow:var(--shadow);}
+  .budget .bl{font-size:12px;color:var(--text-3);font-weight:600;text-transform:uppercase;letter-spacing:.4px;}
+  .budget .bv{font-size:15px;font-weight:700;margin-top:2px;}
+  .bbar{flex:1;height:9px;background:var(--gray-weak);border-radius:20px;overflow:hidden;max-width:340px;}
+  .bbar>i{display:block;height:100%;width:42%;background:linear-gradient(90deg,var(--brand),var(--purple));border-radius:20px;}
+  .prov{display:inline-flex;align-items:center;gap:7px;font-size:12px;font-weight:600;background:var(--purple-weak);color:var(--purple);padding:6px 11px;border-radius:8px;}
+
+  .toolbar{display:flex;align-items:center;gap:8px;margin-bottom:14px;flex-wrap:wrap;}
+  .chip{font-size:12.5px;font-weight:550;padding:6px 12px;border:1px solid var(--border-strong);border-radius:20px;background:var(--surface);cursor:pointer;color:var(--text-2);}
+  .chip.on{background:var(--text);color:var(--bg);border-color:var(--text);}
+  .langsel{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;background:var(--surface);border:1px solid var(--border-strong);border-radius:8px;padding:6px 11px;font-weight:600;}
+
+  .list{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);overflow:hidden;box-shadow:var(--shadow);}
+  .lh{display:grid;grid-template-columns:26px 1fr 1fr 110px 90px;gap:14px;padding:11px 16px;background:var(--surface-2);border-bottom:1px solid var(--border);font-size:11px;font-weight:600;color:var(--text-3);text-transform:uppercase;letter-spacing:.4px;}
+  .row{display:grid;grid-template-columns:26px 1fr 1fr 110px 90px;gap:14px;padding:13px 16px;border-bottom:1px solid var(--border);align-items:center;}
+  .row:last-child{border-bottom:none;} .row:hover{background:var(--surface-2);}
+  .cb{width:18px;height:18px;border-radius:5px;border:2px solid var(--border-strong);cursor:pointer;display:grid;place-items:center;color:#fff;font-size:11px;}
+  .cb.on{background:var(--brand);border-color:var(--brand);} .cb:not(.on) span{display:none;}
+  .src-txt{font-size:13px;} .src-txt .meta{font-size:11px;color:var(--text-3);margin-top:2px;display:flex;gap:6px;align-items:center;}
+  .sq{width:16px;height:16px;border-radius:4px;display:grid;place-items:center;font-size:9px;font-weight:700;}
+  .sq.backlog{background:#e8f4ff;color:#1b8ae0;}.sq.github{background:#1a1f27;color:#fff;}
+  @media(prefers-color-scheme:dark){.sq.backlog{background:#173049;}.sq.github{background:#0d1117;}}
+  .tgt{font-size:13px;color:var(--text);} .tgt.empty{color:var(--text-3);font-style:italic;}
+  .st{font-size:11px;font-weight:600;padding:3px 9px;border-radius:20px;display:inline-flex;align-items:center;gap:5px;}
+  .st.done{background:var(--green-weak);color:var(--green);}.st.edited{background:var(--purple-weak);color:var(--purple);}.st.pending{background:var(--gray-weak);color:var(--text-2);}.st.cache{background:var(--brand-weak);color:var(--brand);}
+  .act{font-size:12px;font-weight:600;color:var(--brand);cursor:pointer;} .act:hover{text-decoration:underline;}
+  .ver{font-family:var(--mono);font-size:11px;color:var(--text-3);}
+
+  /* batch bar */
+  .batchbar{position:sticky;bottom:0;display:none;align-items:center;gap:14px;background:var(--text);color:var(--bg);border-radius:12px;padding:12px 18px;margin-top:16px;box-shadow:0 8px 24px rgba(0,0,0,.25);}
+  .batchbar.show{display:flex;}
+  .batchbar .n{font-weight:650;} .batchbar .est{font-size:12px;opacity:.8;margin-left:auto;}
+  .bb-btn{background:var(--brand);color:#fff;border:none;padding:8px 16px;border-radius:8px;font-weight:600;font-size:13px;cursor:pointer;font-family:inherit;}
+
+  .note{display:flex;gap:9px;font-size:12px;color:var(--text-2);background:var(--brand-weak);padding:11px 14px;border-radius:9px;margin-bottom:18px;}
+  .note .i{color:var(--brand);font-weight:700;}
+</style>
+</head>
+<body>
+<div class="gbar">
+  <div class="glogo">T</div>
+  <a class="gl" href="dashboard.html">Dashboard</a>
+  <a class="gl" href="reminder.html">Reminders</a>
+  <a class="gl on" href="translation.html">Translation</a>
+  <a class="gl" href="index.html">Connectors</a>
+  <input class="gsearch" placeholder="🔍 Tìm trong Space…">
+  <a class="gicon" href="notifications.html" title="Notifications">🔔<span class="dot-badge">3</span></a>
+  <a class="gicon" href="settings.html" title="Settings">⚙</a>
+  <div class="gspace">🏢 SSV Space</div>
+  <div class="gav">Me</div>
+</div>
+<main class="main">
+    <header class="topbar">
+      <div><h1>Translation</h1><div class="meta">Manual + Batch (Phase 1) · JP ⇄ VI · no-overwrite versioned</div></div>
+      <div class="spacer"></div>
+      <span class="langsel">JA → VI ▾</span>
+      <button class="btn purple" onclick="toggleBatch(true)"><span>⚡</span> Dịch hàng loạt</button>
+    </header>
+    <div class="content">
+      <!-- Budget -->
+      <div class="budget">
+        <div><div class="bl">Ngân sách tháng</div><div class="bv">$8,40 / $20,00</div></div>
+        <div class="bbar"><i></i></div>
+        <div style="font-size:12px;color:var(--text-3)">42% · budget cap bật</div>
+        <div class="spacer"></div>
+        <span class="prov">🤖 Claude (no-train DPA)</span>
+      </div>
+
+      <div class="note"><span class="i">ℹ</span><span>Bản dịch <b>không ghi đè</b> nội dung gốc và <b>không ghi đè</b> bản người dùng đã sửa. Nội dung trùng (content-hash) dùng lại cache, không tốn phí. Auto-translate event-driven để Phase 2.</span></div>
+
+      <!-- Toolbar -->
+      <div class="toolbar">
+        <span class="chip on" onclick="tog(this)">Tất cả</span>
+        <span class="chip" onclick="tog(this)">Chưa dịch</span>
+        <span class="chip" onclick="tog(this)">Đã dịch</span>
+        <span class="chip" onclick="tog(this)">Đã sửa tay</span>
+        <span style="width:1px;height:20px;background:var(--border);margin:0 4px"></span>
+        <span class="chip" onclick="tog(this)">PROJ_A</span>
+        <span class="chip" onclick="tog(this)">PROJ_B</span>
+      </div>
+
+      <!-- List -->
+      <div class="list">
+        <div class="lh"><span></span><span>Nội dung gốc</span><span>Bản dịch (VI)</span><span>Trạng thái</span><span>Thao tác</span></div>
+
+        <div class="row">
+          <div class="cb" onclick="tick(this)"><span>✓</span></div>
+          <div class="src-txt">ログイン画面がクラッシュする<div class="meta"><span class="sq backlog">B</span> MOB-10 · title · <span class="ver">hash a1f9…</span></div></div>
+          <div class="tgt">Màn hình đăng nhập bị crash</div>
+          <div><span class="st done">✓ Đã dịch</span></div>
+          <div><span class="act">Sửa</span></div>
+        </div>
+
+        <div class="row">
+          <div class="cb" onclick="tick(this)"><span>✓</span></div>
+          <div class="src-txt">オフライン起動時のクラッシュ<div class="meta"><span class="sq backlog">B</span> MOB-42 · title · <span class="ver">hash 7c22…</span></div></div>
+          <div class="tgt">Crash khi khởi động offline (đã chỉnh)</div>
+          <div><span class="st edited">✎ Người sửa</span></div>
+          <div><span class="act">Xem</span></div>
+        </div>
+
+        <div class="row">
+          <div class="cb" onclick="tick(this)"><span>✓</span></div>
+          <div class="src-txt">リフレッシュトークンの有効期限処理を追加<div class="meta"><span class="sq backlog">B</span> MOB-10 · description · <span class="ver">hash a1f9…</span></div></div>
+          <div class="tgt"><span class="st cache" style="margin-right:6px">cache</span>Thêm xử lý hết hạn refresh token</div>
+          <div><span class="st done">✓ Đã dịch</span></div>
+          <div><span class="act">Sửa</span></div>
+        </div>
+
+        <div class="row">
+          <div class="cb on" onclick="tick(this)"><span>✓</span></div>
+          <div class="src-txt">Priorityのマッピングを標準化する<div class="meta"><span class="sq backlog">B</span> MOB-60 · title · <span class="ver">hash 3d80…</span></div></div>
+          <div class="tgt empty">— chưa dịch —</div>
+          <div><span class="st pending">Chờ dịch</span></div>
+          <div><span class="act">Dịch ngay</span></div>
+        </div>
+
+        <div class="row">
+          <div class="cb on" onclick="tick(this)"><span>✓</span></div>
+          <div class="src-txt">検索処理のパフォーマンス改善<div class="meta"><span class="sq backlog">B</span> MOB-61 · title · <span class="ver">hash 9b14…</span></div></div>
+          <div class="tgt empty">— chưa dịch —</div>
+          <div><span class="st pending">Chờ dịch</span></div>
+          <div><span class="act">Dịch ngay</span></div>
+        </div>
+      </div>
+
+      <!-- Batch bar -->
+      <div class="batchbar" id="batchbar">
+        <span class="n">2 mục được chọn</span>
+        <span>·</span>
+        <span style="font-size:12.5px">JA → VI · bỏ qua mục đã dịch/đã sửa</span>
+        <span class="est">Ước tính ~$0,03 · trong ngân sách ✓</span>
+        <button class="bb-btn" onclick="toggleBatch(false)">Dịch 2 mục</button>
+      </div>
+    </div>
+  </main>
+<script>
+  function tog(el){el.parentElement.querySelectorAll('.chip').forEach(c=>c.classList.remove('on'));el.classList.add('on');}
+  function tick(el){el.classList.toggle('on');updateBatch();}
+  function updateBatch(){
+    var n=document.querySelectorAll('.cb.on').length;
+    var bar=document.getElementById('batchbar');
+    if(n>0){bar.classList.add('show');bar.querySelector('.n').textContent=n+' mục được chọn';bar.querySelector('.bb-btn').textContent='Dịch '+n+' mục';}
+    else bar.classList.remove('show');
+  }
+  function toggleBatch(show){var bar=document.getElementById('batchbar');show?bar.classList.add('show'):bar.classList.remove('show');}
+  updateBatch();
+</script>
+</body>
+</html>

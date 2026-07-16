@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Mock — Dashboard (Project list)</title>
+<style>
+  :root{
+    --bg:#f4f5f7;--surface:#fff;--surface-2:#fafbfc;--border:#e3e6ea;--border-strong:#d0d5db;
+    --text:#1a1f27;--text-2:#5b6472;--text-3:#8a93a2;--brand:#3b6fe0;--brand-weak:#e9f0ff;
+    --green:#1f9d55;--green-weak:#e6f6ec;--amber:#c47f16;--amber-weak:#fdf3e0;--red:#d0392b;--red-weak:#fceceb;
+    --purple:#7a5bf0;--gray-weak:#eef0f3;--radius:10px;--shadow:0 1px 2px rgba(20,30,50,.06),0 4px 16px rgba(20,30,50,.06);
+    --font:-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;--mono:ui-monospace,Menlo,Consolas,monospace;
+  }
+  @media(prefers-color-scheme:dark){:root{--bg:#14171c;--surface:#1c2027;--surface-2:#21262e;--border:#2c323b;--border-strong:#3a414c;--text:#e8ebef;--text-2:#a9b2be;--text-3:#7b8493;--brand:#6b93f0;--brand-weak:#23304d;--green:#4ac57e;--green-weak:#1a3527;--amber:#e0a94a;--amber-weak:#3a2f18;--red:#ef6a5c;--red-weak:#3a201d;--purple:#9b82f5;--gray-weak:#262b33;--shadow:0 1px 2px rgba(0,0,0,.3),0 4px 16px rgba(0,0,0,.3);}}
+  *{box-sizing:border-box;margin:0;padding:0;}
+  body{font-family:var(--font);background:var(--bg);color:var(--text);font-size:14px;line-height:1.5;-webkit-font-smoothing:antialiased;height:100vh;display:flex;flex-direction:column;overflow:hidden;}
+  .mock-tag{position:fixed;top:10px;right:12px;font-size:10.5px;font-weight:700;letter-spacing:.5px;color:var(--amber);background:var(--amber-weak);padding:3px 9px;border-radius:20px;z-index:40;}
+  .app{display:grid;grid-template-columns:232px 1fr;height:100vh;overflow:hidden;}
+  .sidebar{background:var(--surface);border-right:1px solid var(--border);display:flex;flex-direction:column;}
+  .brand{display:flex;align-items:center;gap:10px;padding:16px 18px;border-bottom:1px solid var(--border);}
+  .brand .logo{width:28px;height:28px;border-radius:7px;background:linear-gradient(135deg,var(--brand),var(--purple));display:grid;place-items:center;color:#fff;font-weight:700;font-size:15px;}
+  .brand .name{font-weight:650;font-size:14px;}.brand .sub{font-size:11px;color:var(--text-3);}
+  .nav{padding:10px;display:flex;flex-direction:column;gap:2px;flex:1;}
+  .nav-item{display:flex;align-items:center;gap:10px;padding:9px 12px;border-radius:8px;color:var(--text-2);cursor:pointer;font-size:13.5px;font-weight:500;text-decoration:none;}
+  .nav-item:hover{background:var(--gray-weak);color:var(--text);}
+  .nav-item.active{background:var(--brand-weak);color:var(--brand);font-weight:600;}
+  .nav-item .ic{width:18px;text-align:center;font-size:15px;}
+  .nav-item .badge{margin-left:auto;background:var(--red);color:#fff;font-size:10.5px;font-weight:700;border-radius:20px;padding:1px 6px;}
+  .nav-foot{padding:12px 16px;border-top:1px solid var(--border);font-size:11.5px;color:var(--text-3);}
+  .dot{width:7px;height:7px;border-radius:50%;display:inline-block;}
+  .gbar{display:flex;align-items:center;gap:4px;background:var(--surface);border-bottom:1px solid var(--border);color:var(--text);padding:0 16px;height:48px;flex-shrink:0;}
+  .gbar .glogo{width:26px;height:26px;border-radius:6px;background:linear-gradient(135deg,var(--brand),var(--purple));color:#fff;display:grid;place-items:center;font-weight:700;font-size:14px;margin-right:10px;}
+  .gbar .gl{color:var(--text-2);font-size:13.5px;font-weight:550;padding:8px 11px;border-radius:7px;text-decoration:none;}
+  .gbar .gl:hover{background:var(--gray-weak);color:var(--text);}
+  .gbar .gl.on{background:var(--brand-weak);color:var(--brand);font-weight:650;}
+  .gbar .gsearch{margin-left:auto;background:var(--surface-2);border:1px solid var(--border-strong);border-radius:20px;padding:7px 14px;color:var(--text);font-size:12.5px;width:220px;}
+  .gbar .gsearch::placeholder{color:var(--text-3);}
+  .gbar .gicon{width:34px;height:34px;border-radius:8px;display:grid;place-items:center;font-size:16px;color:var(--text-2);cursor:pointer;position:relative;margin-left:6px;text-decoration:none;}
+  .gbar .gicon:hover{background:var(--gray-weak);color:var(--text);}
+  .gbar .gicon.on{background:var(--brand-weak);color:var(--brand);}
+  .gbar .gicon .dot-badge{position:absolute;top:4px;right:4px;min-width:15px;height:15px;padding:0 3px;border-radius:20px;background:var(--red);color:#fff;font-size:9.5px;font-weight:700;display:grid;place-items:center;border:1.5px solid var(--surface);}
+  .gbar .gspace{display:flex;align-items:center;gap:7px;margin-left:10px;font-size:12.5px;font-weight:600;color:var(--text-2);}
+  .gbar .gav{width:28px;height:28px;border-radius:50%;background:var(--purple);color:#fff;display:grid;place-items:center;font-size:11px;font-weight:700;margin-left:10px;}
+  .main{display:flex;flex-direction:column;overflow:hidden;flex:1;}
+  .topbar{display:flex;align-items:center;gap:14px;padding:16px 24px;border-bottom:1px solid var(--border);background:var(--surface);}
+  .topbar h1{font-size:17px;font-weight:650;}.topbar .meta{font-size:12px;color:var(--text-3);}
+  .spacer{flex:1;}
+  .btn{display:inline-flex;align-items:center;gap:7px;border:1px solid var(--border-strong);background:var(--surface);color:var(--text);padding:8px 13px;border-radius:8px;font-size:13px;font-weight:550;cursor:pointer;font-family:inherit;text-decoration:none;}
+  .btn:hover{background:var(--surface-2);}
+  .content{padding:20px 24px 40px;overflow-y:auto;}
+
+  /* summary strip */
+  .summary{display:flex;gap:26px;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:14px 20px;margin-bottom:20px;box-shadow:var(--shadow);}
+  .summary .s .k{font-size:11.5px;color:var(--text-3);font-weight:600;text-transform:uppercase;letter-spacing:.4px;}
+  .summary .s .v{font-size:22px;font-weight:750;margin-top:2px;letter-spacing:-.4px;}
+  .summary .s .v.red{color:var(--red);}
+  .summary .sep{width:1px;background:var(--border);}
+
+  .sec-h{display:flex;align-items:center;gap:10px;margin-bottom:12px;}
+  .sec-h h2{font-size:14px;font-weight:650;}
+  .sec-h .n{font-size:12px;color:var(--text-3);font-weight:600;}
+  .search{margin-left:auto;font-size:12.5px;color:var(--text-3);background:var(--surface);border:1px solid var(--border-strong);border-radius:8px;padding:7px 12px;min-width:200px;}
+
+  /* project grid */
+  .pgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:14px;}
+  .pcard{display:block;text-decoration:none;color:inherit;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);box-shadow:var(--shadow);overflow:hidden;transition:.12s;}
+  .pcard:hover{border-color:var(--brand);transform:translateY(-1px);}
+  .pc-head{display:flex;align-items:center;gap:12px;padding:16px 16px 12px;}
+  .pkey{width:42px;height:42px;border-radius:10px;display:grid;place-items:center;font-weight:750;font-size:15px;color:#fff;flex-shrink:0;letter-spacing:-.3px;}
+  .pc-title{font-weight:650;font-size:15px;}
+  .pc-sub{font-size:11.5px;color:var(--text-3);margin-top:2px;display:flex;align-items:center;gap:6px;}
+  .srcs{display:flex;gap:4px;}
+  .sq{width:17px;height:17px;border-radius:5px;display:grid;place-items:center;font-size:9px;font-weight:700;}
+  .sq.backlog{background:#e8f4ff;color:#1b8ae0;}.sq.github{background:#1a1f27;color:#fff;}
+  @media(prefers-color-scheme:dark){.sq.backlog{background:#173049;}.sq.github{background:#0d1117;border:1px solid var(--border);}}
+
+  .pc-stats{display:grid;grid-template-columns:repeat(4,1fr);border-top:1px solid var(--border);}
+  .pstat{padding:12px 8px;text-align:center;border-right:1px solid var(--border);}
+  .pstat:last-child{border-right:none;}
+  .pstat .n{font-size:18px;font-weight:700;} .pstat .l{font-size:10.5px;color:var(--text-3);margin-top:1px;}
+  .pstat .n.red{color:var(--red);} .pstat .n.amber{color:var(--amber);} .pstat .n.green{color:var(--green);}
+  .pc-prog{padding:0 16px 14px;}
+  .pbar{height:6px;background:var(--gray-weak);border-radius:20px;overflow:hidden;margin-top:2px;}
+  .pbar>i{display:block;height:100%;background:var(--green);border-radius:20px;}
+  .pc-prog .pl{display:flex;justify-content:space-between;font-size:11px;color:var(--text-3);padding:8px 0 3px;}
+  .last-sync{padding:8px 16px;border-top:1px solid var(--border);background:var(--surface-2);font-size:11px;color:var(--text-3);display:flex;align-items:center;gap:6px;}
+</style>
+</head>
+<body>
+<div class="gbar">
+  <div class="glogo">T</div>
+  <a class="gl on" href="dashboard.html">Dashboard</a>
+  <a class="gl" href="reminder.html">Reminders</a>
+  <a class="gl" href="translation.html">Translation</a>
+  <a class="gl" href="index.html">Connectors</a>
+  <input class="gsearch" placeholder="🔍 Tìm trong Space…">
+  <a class="gicon" href="notifications.html" title="Notifications">🔔<span class="dot-badge">3</span></a>
+  <a class="gicon" href="settings.html" title="Settings">⚙</a>
+  <div class="gspace">🏢 SSV Space</div>
+  <div class="gav">Me</div>
+</div>
+
+  <main class="main">
+    <header class="topbar">
+      <div><h1>Dashboard</h1><div class="meta">Danh sách Project · click để mở project · timezone Asia/Tokyo</div></div>
+      <div class="spacer"></div>
+      <a class="btn" href="index.html"><span>🔄</span> Sync now</a>
+    </header>
+    <div class="content">
+      <!-- Summary -->
+      <div class="summary">
+        <div class="s"><div class="k">Project</div><div class="v">3</div></div>
+        <div class="sep"></div>
+        <div class="s"><div class="k">Tổng Task đang mở</div><div class="v">45</div></div>
+        <div class="sep"></div>
+        <div class="s"><div class="k">Quá hạn (tất cả)</div><div class="v red">5</div></div>
+        <div class="sep"></div>
+        <div class="s"><div class="k">Nguồn</div><div class="v">2</div></div>
+      </div>
+
+      <div class="sec-h">
+        <h2>Project</h2><span class="n">· 3</span>
+        <input class="search" placeholder="🔍 Tìm project…">
+      </div>
+
+      <!-- Project cards -->
+      <div class="pgrid">
+        <!-- PROJ_A -->
+        <a class="pcard" href="project-home.html">
+          <div class="pc-head">
+            <div class="pkey" style="background:linear-gradient(135deg,#3b6fe0,#7a5bf0)">CO</div>
+            <div style="flex:1">
+              <div class="pc-title">Core Platform</div>
+              <div class="pc-sub">GitHub · <span class="srcs"><span class="sq github">G</span></span> saishunkan/core</div>
+            </div>
+          </div>
+          <div class="pc-stats">
+            <div class="pstat"><div class="n">420</div><div class="l">Tổng</div></div>
+            <div class="pstat"><div class="n red">3</div><div class="l">Quá hạn</div></div>
+            <div class="pstat"><div class="n amber">6</div><div class="l">Hôm nay</div></div>
+            <div class="pstat"><div class="n green">12</div><div class="l">Done 7d</div></div>
+          </div>
+          <div class="pc-prog">
+            <div class="pl"><span>Tiến độ</span><span>68%</span></div>
+            <div class="pbar"><i style="width:68%"></i></div>
+          </div>
+          <div class="last-sync"><span class="dot" style="background:var(--green)"></span> Đồng bộ 2 phút trước</div>
+        </a>
+
+        <!-- PROJ_B -->
+        <a class="pcard" href="project-home.html">
+          <div class="pc-head">
+            <div class="pkey" style="background:linear-gradient(135deg,#1f9d55,#3b6fe0)">MO</div>
+            <div style="flex:1">
+              <div class="pc-title">Mobile App</div>
+              <div class="pc-sub">Backlog · <span class="srcs"><span class="sq backlog">B</span></span> key: MOB</div>
+            </div>
+          </div>
+          <div class="pc-stats">
+            <div class="pstat"><div class="n">260</div><div class="l">Tổng</div></div>
+            <div class="pstat"><div class="n red">2</div><div class="l">Quá hạn</div></div>
+            <div class="pstat"><div class="n amber">4</div><div class="l">Hôm nay</div></div>
+            <div class="pstat"><div class="n green">5</div><div class="l">Done 7d</div></div>
+          </div>
+          <div class="pc-prog">
+            <div class="pl"><span>Tiến độ</span><span>54%</span></div>
+            <div class="pbar"><i style="width:54%"></i></div>
+          </div>
+          <div class="last-sync"><span class="dot" style="background:var(--green)"></span> Đồng bộ 3 phút trước</div>
+        </a>
+
+        <!-- PROJ_C -->
+        <a class="pcard" href="project-home.html">
+          <div class="pc-head">
+            <div class="pkey" style="background:linear-gradient(135deg,#c47f16,#d0392b)">TO</div>
+            <div style="flex:1">
+              <div class="pc-title">Internal Tools</div>
+              <div class="pc-sub">Backlog · <span class="srcs"><span class="sq backlog">B</span></span> key: TOOL</div>
+            </div>
+          </div>
+          <div class="pc-stats">
+            <div class="pstat"><div class="n">158</div><div class="l">Tổng</div></div>
+            <div class="pstat"><div class="n">0</div><div class="l">Quá hạn</div></div>
+            <div class="pstat"><div class="n amber">1</div><div class="l">Hôm nay</div></div>
+            <div class="pstat"><div class="n green">1</div><div class="l">Done 7d</div></div>
+          </div>
+          <div class="pc-prog">
+            <div class="pl"><span>Tiến độ</span><span>81%</span></div>
+            <div class="pbar"><i style="width:81%"></i></div>
+          </div>
+          <div class="last-sync"><span class="dot" style="background:var(--green)"></span> Đồng bộ 5 phút trước</div>
+        </a>
+      </div>
+    </div>
+  </main>
+</body>
+</html>
