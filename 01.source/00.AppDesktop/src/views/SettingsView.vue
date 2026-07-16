@@ -217,11 +217,14 @@ async function onTimezone() {
   flash(t('settings.saved'))
 }
 async function onPoll() {
-  await settings.setPollMinutes(pollInput.value)
+  const n = Math.max(1, Math.floor(Number(pollInput.value) || 15))
+  pollInput.value = n
+  await settings.setPollMinutes(n)
   flash(t('settings.saved'))
 }
 async function onTray() {
   await settings.setTrayEnabled(!settings.settings.tray_enabled)
+  flash(t('settings.saved'))
 }
 
 async function onChangePw() {
@@ -244,6 +247,8 @@ async function onChangePw() {
 }
 
 onMounted(async () => {
+  tzInput.value = settings.settings.timezone
+  pollInput.value = settings.settings.poll_minutes
   await auth.checkState()
   if (auth.unlocked) await sources.load()
   await settings.load()
