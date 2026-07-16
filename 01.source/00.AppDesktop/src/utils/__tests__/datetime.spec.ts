@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach } from 'vitest'
-import { formatDateTime, setDefaultTimezone } from '../datetime'
+import { formatDate, formatDateTime, setDefaultTimezone } from '../datetime'
 
 describe('datetime timezone', () => {
   beforeEach(() => setDefaultTimezone('Asia/Tokyo'))
@@ -16,5 +16,15 @@ describe('datetime timezone', () => {
 
   it('giá trị null trả fallback', () => {
     expect(formatDateTime(null)).toBe('—')
+  })
+
+  it('tz không hợp lệ trả fallback thay vì throw', () => {
+    setDefaultTimezone('Not/AZone')
+    expect(formatDateTime('2026-01-01T00:00:00Z')).toBe('—')
+  })
+
+  it('formatDate áp dụng tz (boundary sang ngày hôm sau)', () => {
+    // 2026-01-01T23:00:00Z + 9h -> 2026-01-02 08:00 JST
+    expect(formatDate('2026-01-01T23:00:00Z')).toBe('2026-01-02')
   })
 })

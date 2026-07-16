@@ -17,11 +17,21 @@ export function setDefaultTimezone(tz: string): void {
 export function formatDateTime(value: string | number | Date | null | undefined, fallback = '—'): string {
   if (value == null || value === '') return fallback
   const d = dayjs(value)
-  return d.isValid() ? d.tz(defaultTz).format(DATETIME_FMT) : fallback
+  if (!d.isValid()) return fallback
+  try {
+    return d.tz(defaultTz).format(DATETIME_FMT)
+  } catch {
+    return fallback
+  }
 }
 
 export function formatDate(value: string | number | Date | null | undefined, fallback = '—'): string {
   if (value == null || value === '') return fallback
   const d = dayjs(value)
-  return d.isValid() ? d.tz(defaultTz).format(DATE_FMT) : fallback
+  if (!d.isValid()) return fallback
+  try {
+    return d.tz(defaultTz).format(DATE_FMT)
+  } catch {
+    return fallback
+  }
 }
