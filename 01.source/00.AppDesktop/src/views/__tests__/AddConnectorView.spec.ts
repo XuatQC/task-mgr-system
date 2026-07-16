@@ -176,4 +176,62 @@ describe('AddConnectorView', () => {
     await advanceToStep5(w)
     expect(push).toHaveBeenCalledWith('/unlock')
   })
+
+  it('google: connect button calls connect_google_cmd with client id/secret and unlocks Next', async () => {
+    const w = mountWizard()
+    await w.find('[data-test=src-google]').trigger('click')
+    await w.find('[data-test=next]').trigger('click') // 1 -> 2
+    await w.find('[data-test=field-client_id]').setValue('cid')
+    await w.find('[data-test=field-client_secret]').setValue('csecret')
+    await w.find('[data-test=connect-google]').trigger('click')
+    await flushPromises()
+
+    const call = invoke.mock.calls.find((c) => c[0] === 'connect_google_cmd')!
+    expect(call[1]).toMatchObject({ clientId: 'cid', clientSecret: 'csecret' })
+    // Google does not use test_connection_cmd.
+    expect(invoke.mock.calls.some((c) => c[0] === 'test_connection_cmd')).toBe(false)
+    // Next is now enabled (testResult set to 'ok').
+    expect(w.find('[data-test=next]').attributes('disabled')).toBeUndefined()
+  })
+
+  it('google: step 5 final save sends secret=null (preserves OAuth token)', async () => {
+    invoke.mockImplementation((cmd: string) => {
+      if (cmd === 'get_sync_status_cmd')
+        return Promise.resolve([{ source: 'google', enabled: true, last_synced_at: '2026-07-16T09:00:00Z', last_error: null }])
+      return Promise.resolve(defaultInvoke(cmd))
+    })
+    const w = mountWizard()
+    await w.find('[data-test=src-google]').trigger('click')
+    await w.find('[data-test=next]').trigger('click') // 1 -> 2
+    await w.find('[data-test=field-client_id]').setValue('cid')
+    await w.find('[data-test=field-client_secret]').setValue('csecret')
+    await w.find('[data-test=connect-google]').trigger('click')
+    await flushPromises()
+    await w.find('[data-test=next]').trigger('click') // 2 -> 3
+    await w.find('[data-test=next]').trigger('click') // 3 -> 4
+    await w.find('[data-test=next]').trigger('click') // 4 -> 5
+    await flushPromises()
+
+    const googleSave = invoke.mock.calls
+      .filter((c) => c[0] === 'save_source_config_cmd')
+      .map((c) => c[1] as { source: string; enabled: boolean; secret: string | null; configJson: string })
+      .find((a) => a.source === 'google' && a.enabled === true)!
+    expect(googleSave.secret).toBeNull()
+    expect(JSON.parse(googleSave.configJson).client_id).toBe('cid')
+  })
+
+  it('google: a Locked error on connect routes to /unlock', async () => {
+    invoke.mockImplementation((cmd: string) => {
+      if (cmd === 'connect_google_cmd') return Promise.reject('locked: master password required')
+      return Promise.resolve(defaultInvoke(cmd))
+    })
+    const w = mountWizard()
+    await w.find('[data-test=src-google]').trigger('click')
+    await w.find('[data-test=next]').trigger('click')
+    await w.find('[data-test=field-client_id]').setValue('cid')
+    await w.find('[data-test=field-client_secret]').setValue('csecret')
+    await w.find('[data-test=connect-google]').trigger('click')
+    await flushPromises()
+    expect(push).toHaveBeenCalledWith('/unlock')
+  })
 })

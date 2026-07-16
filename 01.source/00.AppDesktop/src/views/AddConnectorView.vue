@@ -97,8 +97,23 @@ async function testConnection() {
   }
 }
 
+// Google OAuth: connect_google_cmd runs the OAuth flow in the Rust core and
+// persists the refresh/access token as the source secret. On success we mark
+// the source's testResult 'ok' so step-2 gating (canNext) passes; the later
+// step-5 save uses secret:null to keep that stored token.
 async function onConnectGoogle() {
-  /* implemented in Task 5 */
+  if (busy.value) return
+  busy.value = true
+  try {
+    await connectGoogle(fields.client_id.trim(), fields.client_secret.trim())
+    await sources.load()
+    sources.testResult['google'] = 'ok'
+    sources.errors['google'] = ''
+  } catch (e) {
+    if (!routeIfLocked(e)) sources.errors['google'] = String(e)
+  } finally {
+    busy.value = false
+  }
 }
 
 // Step 3 — projects
@@ -267,6 +282,8 @@ async function finish() {
               <button class="btn" data-test="connect-google" :disabled="busy" @click="onConnectGoogle">
                 {{ t('source.field.connectGoogle') }}
               </button>
+              <span v-if="connResult === 'ok'" class="conn-ok" data-test="conn-ok">{{ t('wizard.connOk') }}</span>
+              <span v-else-if="connError" class="err" data-test="conn-error">{{ connError }}</span>
               <div class="note" style="margin-top: 12px"><span class="i">ℹ</span><span>{{ t('wizard.googleNote') }}</span></div>
             </template>
 
