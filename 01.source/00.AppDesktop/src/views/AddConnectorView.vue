@@ -3,6 +3,7 @@
 import { ref } from 'vue'
 import { RouterLink, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
+import { type SourceId } from '../stores/sources'
 
 const { t } = useI18n()
 const router = useRouter()
@@ -11,7 +12,7 @@ const MAX = 5
 const cur = ref(1)
 
 // Step 1 — source picker
-const selectedSrc = ref<'backlog' | 'github'>('backlog')
+const selectedSrc = ref<SourceId>('backlog')
 
 // Step 2 — credential
 const spaceUrl = ref('https://ssv-project.backlog.com')
@@ -94,6 +95,7 @@ function finish() {
               <div
                 class="src-opt"
                 :class="{ sel: selectedSrc === 'backlog' }"
+                data-test="src-backlog"
                 @click="selectedSrc = 'backlog'"
               >
                 <div class="src-ic backlog">B</div>
@@ -105,6 +107,7 @@ function finish() {
               <div
                 class="src-opt"
                 :class="{ sel: selectedSrc === 'github' }"
+                data-test="src-github"
                 @click="selectedSrc = 'github'"
               >
                 <div class="src-ic github">GH</div>
@@ -113,18 +116,23 @@ function finish() {
                   <div class="ds">Issues + Projects v2 (GraphQL)</div>
                 </div>
               </div>
-              <div class="src-opt disabled">
+              <div
+                class="src-opt"
+                :class="{ sel: selectedSrc === 'google' }"
+                data-test="src-google"
+                @click="selectedSrc = 'google'"
+              >
+                <div class="src-ic google">C</div>
+                <div>
+                  <div class="nm">{{ t('source.google') }}</div>
+                  <div class="ds">OAuth · Calendar / Tasks</div>
+                </div>
+              </div>
+              <div class="src-opt disabled" data-test="src-notion">
                 <div class="src-ic notion">N</div>
                 <div>
                   <div class="nm">{{ t('source.notion') }}</div>
                   <div class="ds">{{ t('wizard.notionSoon') }}</div>
-                </div>
-              </div>
-              <div class="src-opt disabled">
-                <div class="src-ic notion">＋</div>
-                <div>
-                  <div class="nm">{{ t('wizard.otherSrc') }}</div>
-                  <div class="ds">Connector framework (mở rộng)</div>
                 </div>
               </div>
             </div>
