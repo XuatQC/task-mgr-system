@@ -92,4 +92,30 @@ describe('AddConnectorView', () => {
     await flushPromises()
     expect(push).toHaveBeenCalledWith('/unlock')
   })
+
+  it('step 2: GitHub test sends config {poll_minutes} + secret=token', async () => {
+    const w = mountWizard()
+    await w.find('[data-test=src-github]').trigger('click')
+    await w.find('[data-test=field-github_token]').setValue('gh-token')
+    await w.find('[data-test=test-conn]').trigger('click')
+    await flushPromises()
+    const saveCall = invoke.mock.calls.find((c) => c[0] === 'save_source_config_cmd')!
+    const args = saveCall[1] as { source: string; secret: string | null; configJson: string }
+    expect(args.source).toBe('github')
+    expect(args.secret).toBe('gh-token')
+    const cfg = JSON.parse(args.configJson)
+    expect(cfg.poll_minutes).toBe(5)
+    expect(cfg.space_url).toBeUndefined()
+  })
+
+  it('step 2: Next is disabled until the connection test succeeds', async () => {
+    const w = mountWizard()
+    await w.find('[data-test=next]').trigger('click') // 1 -> 2
+    expect(w.find('[data-test=next]').attributes('disabled')).toBeDefined()
+    await w.find('[data-test=field-space_url]').setValue('https://acme.backlog.com')
+    await w.find('[data-test=field-api_token]').setValue('ok')
+    await w.find('[data-test=test-conn]').trigger('click')
+    await flushPromises()
+    expect(w.find('[data-test=next]').attributes('disabled')).toBeUndefined()
+  })
 })

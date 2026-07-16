@@ -75,6 +75,13 @@ function routeIfLocked(e: unknown): boolean {
 const connResult = computed(() => sources.testResult[selectedSrc.value] ?? null)
 const connError = computed(() => sources.errors[selectedSrc.value] ?? '')
 
+// Cannot leave step 2 until the source's connection test has passed
+// (Google passes once connect_google_cmd succeeds — see Task 5).
+const canNext = computed(() => {
+  if (cur.value === 2) return sources.testResult[selectedSrc.value] === 'ok'
+  return true
+})
+
 // Persist creds (backend test reads saved config/secret) then run the test.
 async function testConnection() {
   if (busy.value) return
@@ -373,10 +380,12 @@ function finish() {
 
         <!-- Footer nav -->
         <div class="foot">
-          <button class="btn" :disabled="cur === 1" @click="go(-1)">{{ t('wizard.back') }}</button>
+          <button class="btn" data-test="back" :disabled="cur === 1 || busy" @click="go(-1)">
+            {{ t('wizard.back') }}
+          </button>
           <div class="spacer"></div>
           <template v-if="cur === 5 && done">
-            <button class="btn primary" @click="finish">{{ t('wizard.finish') }}</button>
+            <button class="btn primary" data-test="finish" @click="finish">{{ t('wizard.finish') }}</button>
           </template>
           <template v-else>
             <RouterLink class="btn" to="/connectors">{{ t('wizard.cancel') }}</RouterLink>
@@ -384,6 +393,8 @@ function finish() {
           <button
             v-if="cur !== 5"
             class="btn primary"
+            data-test="next"
+            :disabled="!canNext || busy"
             @click="go(1)"
           >
             {{ cur === 4 ? t('wizard.startSync') : t('wizard.next') }}
