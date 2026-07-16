@@ -84,21 +84,42 @@ pub async fn sync_all_with(
 ) -> AppResult<()> {
     let enabled = source_configs::list_enabled(pool).await?;
     for (source, _cfg) in enabled {
-        match sync_one_source(pool, &source, store, factory).await {
-            Ok(_) => {
-                source_configs::set_last_error(pool, &source, None).await.ok();
-                source_configs::set_last_synced(pool, &source, &tasks::now())
-                    .await
-                    .ok();
-            }
-            Err(e) => {
-                source_configs::set_last_error(pool, &source, Some(&e.to_string()))
-                    .await
-                    .ok();
-            }
-        }
+        sync_and_record(pool, &source, store, factory).await;
     }
     Ok(())
+}
+
+/// Sync one source and record its status. Errors are ISOLATED: written to
+/// `last_error` and swallowed (never propagated) so one source can't block others.
+async fn sync_and_record(
+    pool: &SqlitePool,
+    source: &str,
+    store: &CredentialStore,
+    factory: &ConnectorFactory<'_>,
+) {
+    match sync_one_source(pool, source, store, factory).await {
+        Ok(_) => {
+            source_configs::set_last_error(pool, source, None).await.ok();
+            source_configs::set_last_synced(pool, source, &tasks::now())
+                .await
+                .ok();
+        }
+        Err(e) => {
+            source_configs::set_last_error(pool, source, Some(&e.to_string()))
+                .await
+                .ok();
+        }
+    }
+}
+
+/// Sync a single enabled source by id using the real connector factory, recording
+/// its status. Errors are isolated (recorded, not propagated). Used by the
+/// per-source scheduler.
+pub async fn sync_source_by_id(pool: &SqlitePool, source: &str, store: &CredentialStore) {
+    sync_and_record(pool, source, store, &|s, c, sec| {
+        crate::connectors::build_connector(s, c, sec)
+    })
+    .await
 }
 
 async fn sync_one_source(
