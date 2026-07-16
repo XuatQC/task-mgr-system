@@ -153,6 +153,81 @@ impl BacklogConnector {
             .collect())
     }
 
+    pub async fn get_project_users(&self, project_id: i64) -> AppResult<Vec<BacklogUser>> {
+        let v = self
+            .get_json(&format!("/api/v2/projects/{}/users", project_id), &[])
+            .await?;
+        let arr = v.as_array().ok_or_else(|| {
+            AppError::Network("backlog: expected JSON array for project users".into())
+        })?;
+        Ok(arr
+            .iter()
+            .filter_map(|u| {
+                Some(BacklogUser {
+                    id: u["id"].as_i64()?,
+                    name: u["name"].as_str().unwrap_or("").to_string(),
+                })
+            })
+            .collect())
+    }
+
+    /// PATCH an issue. Any of summary/assignee/comment may be set; `notified` adds
+    /// `notifiedUserId[]` so Backlog notifies those users of this update.
+    pub async fn update_issue(
+        &self,
+        issue_key: &str,
+        summary: Option<&str>,
+        assignee_id: Option<i64>,
+        notified: &[i64],
+        comment: Option<&str>,
+    ) -> AppResult<()> {
+        let mut form: Vec<(&str, String)> = Vec::new();
+        if let Some(s) = summary {
+            form.push(("summary", s.to_string()));
+        }
+        if let Some(a) = assignee_id {
+            form.push(("assigneeId", a.to_string()));
+        }
+        if let Some(c) = comment {
+            form.push(("comment", c.to_string()));
+        }
+        for id in notified {
+            form.push(("notifiedUserId[]", id.to_string()));
+        }
+        self.send_form(
+            reqwest::Method::PATCH,
+            &format!("/api/v2/issues/{}", issue_key),
+            &form,
+        )
+        .await
+        .map(|_| ())
+    }
+
+    pub async fn add_comment(
+        &self,
+        issue_key: &str,
+        content: &str,
+        notified: &[i64],
+    ) -> AppResult<BacklogComment> {
+        let mut form: Vec<(&str, String)> = vec![("content", content.to_string())];
+        for id in notified {
+            form.push(("notifiedUserId[]", id.to_string()));
+        }
+        let v = self
+            .send_form(
+                reqwest::Method::POST,
+                &format!("/api/v2/issues/{}/comments", issue_key),
+                &form,
+            )
+            .await?;
+        Ok(BacklogComment {
+            id: v["id"].as_i64().unwrap_or(0),
+            author: v["createdUser"]["name"].as_str().map(|s| s.to_string()),
+            created: v["created"].as_str().map(|s| s.to_string()),
+            content: v["content"].as_str().map(|s| s.to_string()),
+        })
+    }
+
     async fn my_id(&self) -> AppResult<i64> {
         let v = self.get_json("/api/v2/users/myself", &[]).await?;
         v["id"]
@@ -336,7 +411,7 @@ impl SourceConnector for BacklogConnector {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use wiremock::matchers::{method, path, query_param};
+    use wiremock::matchers::{body_string_contains, method, path, query_param};
     use wiremock::{Mock, MockServer, ResponseTemplate};
 
     fn issue_json(key: &str) -> serde_json::Value {
@@ -575,6 +650,57 @@ mod tests {
         assert_eq!(cs[0].id, 11);
         assert_eq!(cs[0].content.as_deref(), Some("最初"));
         assert_eq!(cs[0].author.as_deref(), Some("A"));
+    }
+
+    #[tokio::test]
+    async fn get_project_users_maps() {
+        let server = MockServer::start().await;
+        Mock::given(method("GET"))
+            .and(path("/api/v2/projects/5/users"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(serde_json::json!([
+                {"id":7,"name":"田中"},{"id":8,"name":"佐藤"}
+            ])))
+            .mount(&server)
+            .await;
+        let c = BacklogConnector::new(server.uri(), "APIKEY".into());
+        let us = c.get_project_users(5).await.unwrap();
+        assert_eq!(us.len(), 2);
+        assert_eq!(us[0].id, 7);
+        assert_eq!(us[1].name, "佐藤");
+    }
+
+    #[tokio::test]
+    async fn update_issue_sends_summary_assignee_notify() {
+        let server = MockServer::start().await;
+        Mock::given(method("PATCH"))
+            .and(path("/api/v2/issues/PROJ-1"))
+            .and(body_string_contains("summary=New"))
+            .and(body_string_contains("assigneeId=8"))
+            .and(body_string_contains("notifiedUserId"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(serde_json::json!({"id":1})))
+            .mount(&server)
+            .await;
+        let c = BacklogConnector::new(server.uri(), "APIKEY".into());
+        c.update_issue("PROJ-1", Some("New"), Some(8), &[7, 8], None)
+            .await
+            .unwrap();
+    }
+
+    #[tokio::test]
+    async fn add_comment_sends_content_and_notify() {
+        let server = MockServer::start().await;
+        Mock::given(method("POST"))
+            .and(path("/api/v2/issues/PROJ-1/comments"))
+            .and(body_string_contains("content="))
+            .and(body_string_contains("notifiedUserId"))
+            .respond_with(ResponseTemplate::new(201).set_body_json(serde_json::json!({
+                "id":99,"content":"dịch","created":"2026-07-12T00:00:00Z","createdUser":{"name":"me"}
+            })))
+            .mount(&server)
+            .await;
+        let c = BacklogConnector::new(server.uri(), "APIKEY".into());
+        let out = c.add_comment("PROJ-1", "dịch", &[7]).await.unwrap();
+        assert_eq!(out.id, 99);
     }
 
     #[tokio::test]
