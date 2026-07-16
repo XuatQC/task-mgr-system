@@ -29,18 +29,17 @@
                     <button disabled title="TODO">{{ t('settings.english') }}</button>
                   </div>
                 </div>
-                <!-- TODO(backend): theme + timezone are visual only; persist to app_meta + apply. -->
                 <div class="row">
                   <div><div class="lbl">{{ t('settings.theme') }}</div><div class="d">{{ t('settings.themeDesc') }}</div></div>
                   <div class="seg">
-                    <button :class="{ on: theme === 'system' }" @click="theme = 'system'">{{ t('settings.system') }}</button>
-                    <button :class="{ on: theme === 'light' }" @click="theme = 'light'">{{ t('settings.light') }}</button>
-                    <button :class="{ on: theme === 'dark' }" @click="theme = 'dark'">{{ t('settings.dark') }}</button>
+                    <button :class="{ on: settings.settings.theme === 'system' }" @click="onTheme('system')">{{ t('settings.system') }}</button>
+                    <button :class="{ on: settings.settings.theme === 'light' }" @click="onTheme('light')">{{ t('settings.light') }}</button>
+                    <button :class="{ on: settings.settings.theme === 'dark' }" @click="onTheme('dark')">{{ t('settings.dark') }}</button>
                   </div>
                 </div>
                 <div class="row">
                   <div><div class="lbl">{{ t('settings.tzDefault') }}</div><div class="d">{{ t('settings.tzDesc') }}</div></div>
-                  <input class="input" value="Asia/Tokyo" />
+                  <input class="input" v-model="tzInput" @change="onTimezone" />
                 </div>
               </div>
             </div>
@@ -48,9 +47,10 @@
             <div class="card">
               <div class="card-h">{{ t('settings.startup') }}</div>
               <div class="card-b">
-                <!-- TODO(backend): autostart + tray need Tauri autostart plugin + window config. -->
                 <div class="row"><div><div class="lbl">{{ t('settings.autostart') }}</div><div class="d">{{ t('settings.autostartDesc') }}</div></div><button class="switch" :class="{ off: !sw.autostart }" @click="sw.autostart = !sw.autostart"></button></div>
-                <div class="row"><div><div class="lbl">{{ t('settings.tray') }}</div><div class="d">{{ t('settings.trayDesc') }}</div></div><button class="switch" :class="{ off: !sw.tray }" @click="sw.tray = !sw.tray"></button></div>
+                <div class="row"><div><div class="lbl">{{ t('settings.tray') }}</div><div class="d">{{ t('settings.trayDesc') }}</div></div><button class="switch" :class="{ off: !settings.settings.tray_enabled }" @click="onTray"></button></div>
+                <!-- Applied on next app start; live cadence reload is out of scope (Plan F / scheduler). -->
+                <div class="row"><div><div class="lbl">{{ t('settings.pollLabel') }}</div><div class="d">{{ t('settings.pollDesc') }}</div></div><input class="input" type="number" min="1" v-model.number="pollInput" @change="onPoll" style="min-width:100px" /></div>
               </div>
             </div>
 
@@ -163,12 +163,14 @@ import { useRouter } from 'vue-router'
 import AppShell from '../components/AppShell.vue'
 import { useSourcesStore } from '../stores/sources'
 import { useAuthStore } from '../stores/auth'
+import { useSettingsStore } from '../stores/settings'
 import { changeMasterPassword } from '../api/sources'
 
 const { t, locale } = useI18n()
 const router = useRouter()
 const sources = useSourcesStore()
 const auth = useAuthStore()
+const settings = useSettingsStore()
 
 const panel = ref<'general' | 'ai' | 'calendar' | 'channels' | 'data' | 'about'>('general')
 const panels = computed(() => [
@@ -180,10 +182,10 @@ const panels = computed(() => [
   { key: 'about' as const, icon: 'ℹ️', label: t('settings.navAbout') },
 ])
 
-const theme = ref<'system' | 'light' | 'dark'>('system')
+const tzInput = ref('Asia/Tokyo')
+const pollInput = ref(15)
 const sw = reactive({
   autostart: false,
-  tray: true,
   dpa: true,
   pii: true,
   jp: true,
@@ -197,19 +199,29 @@ const toast = ref('')
 const pw = reactive({ current: '', next: '', confirm: '' })
 const pwError = ref('')
 
-function setLocale(l: 'vi' | 'ja') {
-  locale.value = l
-  try {
-    localStorage.setItem('locale', l)
-  } catch {
-    // ignore
-  }
+async function setLocale(l: 'vi' | 'ja') {
+  await settings.setLanguage(l)
 }
 function flash(msg: string) {
   toast.value = msg
   setTimeout(() => {
     if (toast.value === msg) toast.value = ''
   }, 3000)
+}
+async function onTheme(v: 'system' | 'light' | 'dark') {
+  await settings.setTheme(v)
+  flash(t('settings.saved'))
+}
+async function onTimezone() {
+  await settings.setTimezone(tzInput.value)
+  flash(t('settings.saved'))
+}
+async function onPoll() {
+  await settings.setPollMinutes(pollInput.value)
+  flash(t('settings.saved'))
+}
+async function onTray() {
+  await settings.setTrayEnabled(!settings.settings.tray_enabled)
 }
 
 async function onChangePw() {
@@ -234,6 +246,10 @@ async function onChangePw() {
 onMounted(async () => {
   await auth.checkState()
   if (auth.unlocked) await sources.load()
+  await settings.load()
+  try { await settings.loadDbInfo() } catch { /* db info optional */ }
+  tzInput.value = settings.settings.timezone
+  pollInput.value = settings.settings.poll_minutes
 })
 </script>
 
