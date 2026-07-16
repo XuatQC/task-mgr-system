@@ -99,6 +99,59 @@
   }
 }
 
+/* Explicit theme override (Settings → theme). Wins over prefers-color-scheme.
+   `system` removes the attribute and falls back to the media query above. */
+:root[data-theme='dark'] {
+  --bg: #14171c;
+  --surface: #1c2027;
+  --surface-2: #21262e;
+  --border: #2c323b;
+  --border-strong: #3a414c;
+  --text: #e8ebef;
+  --text-2: #a9b2be;
+  --text-3: #7b8493;
+  --brand: #6b93f0;
+  --brand-weak: #23304d;
+  --purple: #9b82f5;
+  --purple-weak: #2a2350;
+  --green: #4ac57e;
+  --green-weak: #1a3527;
+  --amber: #e0a94a;
+  --amber-weak: #3a2f18;
+  --red: #ef6a5c;
+  --red-weak: #3a201d;
+  --gray-weak: #262b33;
+  --shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 4px 16px rgba(0, 0, 0, 0.3);
+  --primary-hover: #5a84e8;
+  --ring: rgba(107, 147, 240, 0.35);
+  color-scheme: dark;
+}
+:root[data-theme='light'] {
+  --bg: #f4f5f7;
+  --surface: #ffffff;
+  --surface-2: #fafbfc;
+  --border: #e3e6ea;
+  --border-strong: #d0d5db;
+  --text: #1a1f27;
+  --text-2: #5b6472;
+  --text-3: #8a93a2;
+  --brand: #3b6fe0;
+  --brand-weak: #e9f0ff;
+  --purple: #7a5bf0;
+  --purple-weak: #efeaff;
+  --green: #1f9d55;
+  --green-weak: #e6f6ec;
+  --amber: #c47f16;
+  --amber-weak: #fdf3e0;
+  --red: #d0392b;
+  --red-weak: #fceceb;
+  --gray-weak: #eef0f3;
+  --shadow: 0 1px 2px rgba(20, 30, 50, 0.06), 0 4px 16px rgba(20, 30, 50, 0.06);
+  --primary-hover: #2f5fc9;
+  --ring: rgba(59, 111, 224, 0.28);
+  color-scheme: light;
+}
+
 * {
   box-sizing: border-box;
 }
@@ -510,6 +563,42 @@ textarea {
   .sqs.google {
     background: #3a201d;
   }
+}
+
+/* Explicit theme override for source-icon colors (mirrors the media block above). */
+:root[data-theme='dark'] .src-ic.backlog,
+:root[data-theme='dark'] .sq.backlog,
+:root[data-theme='dark'] .sqs.backlog {
+  background: #173049;
+}
+:root[data-theme='dark'] .src-ic.github,
+:root[data-theme='dark'] .sq.github,
+:root[data-theme='dark'] .sqs.github {
+  background: #0d1117;
+  border: 1px solid var(--border);
+}
+:root[data-theme='dark'] .src-ic.google,
+:root[data-theme='dark'] .sq.google,
+:root[data-theme='dark'] .sqs.google {
+  background: #3a201d;
+}
+:root[data-theme='light'] .src-ic.backlog,
+:root[data-theme='light'] .sq.backlog,
+:root[data-theme='light'] .sqs.backlog {
+  background: #e8f4ff;
+  color: #1b8ae0;
+}
+:root[data-theme='light'] .src-ic.github,
+:root[data-theme='light'] .sq.github,
+:root[data-theme='light'] .sqs.github {
+  background: #1a1f27;
+  color: #fff;
+}
+:root[data-theme='light'] .src-ic.google,
+:root[data-theme='light'] .sq.google,
+:root[data-theme='light'] .sqs.google {
+  background: #fef2f2;
+  color: #ea4335;
 }
 
 /* ---------- Notes ---------- */
