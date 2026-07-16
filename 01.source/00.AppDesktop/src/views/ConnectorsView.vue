@@ -42,7 +42,7 @@
               <div class="kv">
                 <div><div class="k">{{ t('connectors.lastSync') }}</div><div class="v">{{ lastSyncLabel(src) }}</div></div>
                 <div><div class="k">{{ t('connectors.syncedTasks') }}</div><div class="v">{{ taskCount(src) }}</div></div>
-                <div><div class="k">{{ t('connectors.mechanism') }}</div><div class="v">Polling · {{ pollMinutes }}'</div></div>
+                <div><div class="k">{{ t('connectors.mechanism') }}</div><div class="v">Polling · {{ pollFor(src) }}'</div></div>
                 <div><div class="k">{{ t('connectors.watermark') }}</div><div class="v mono">{{ watermarkLabel(src) }}</div></div>
               </div>
             </div>
@@ -125,27 +125,23 @@
           <h3>{{ t('connectors.cfgTitle') }} — {{ sourceLabel(configModal) }}</h3>
         </div>
         <div class="modal-body">
-          <div class="switch-row">
-            <div><div style="font-weight:600;font-size:13px">{{ t('connectors.cfgEnable') }}</div><div style="font-size:11.5px;color:var(--text-3)">{{ t('connectors.cfgEnableDesc') }}</div></div>
-            <button type="button" class="switch" :class="{ off: !cfgEnabled }" @click="cfgEnabled = !cfgEnabled"></button>
-          </div>
-          <div class="field">
-            <label>{{ t('connectors.cfgCredential') }}</label>
-            <div class="secret-ref"><span>🔐</span> keychain://{{ configModal }}/secret <span style="margin-left:auto" :style="{ color: hasSecret(configModal) ? 'var(--green)' : 'var(--text-3)' }">{{ hasSecret(configModal) ? t('connectors.cfgSaved') : '—' }}</span></div>
-          </div>
-          <div class="row2">
-            <div class="field"><label>{{ t('connectors.cfgSpace') }}</label><input class="input" v-model="cfgSpace" /></div>
-            <div class="field"><label>{{ t('connectors.cfgPolling') }}</label><input class="input" v-model="cfgPoll" /></div>
-          </div>
-          <div class="field">
-            <label>{{ t('connectors.cfgProjects') }}</label>
-            <input class="input" v-model="cfgProjects" />
-            <div class="hint">{{ t('connectors.cfgProjectsHint') }}</div>
-          </div>
+          <SourceCard
+            :key="configModal"
+            :source="configModal"
+            :config="sources.configs[configModal] || {}"
+            :has-secret="sources.hasSecret[configModal] ?? false"
+            :enabled="sources.statusFor(configModal)?.enabled ?? false"
+            :last-synced="sources.statusFor(configModal)?.last_synced_at ?? null"
+            :last-error="sources.statusFor(configModal)?.last_error ?? null"
+            :test-result="sources.testResult[configModal] ?? null"
+            :error="sources.errors[configModal] ?? ''"
+            @save="onCardSave"
+            @test="onCardTest"
+            @connect-google="onConnectGoogle"
+          />
         </div>
         <div class="modal-foot">
           <button class="btn" @click="configModal = null">{{ t('connectors.cancel') }}</button>
-          <button class="btn primary" @click="saveConfig">{{ t('connectors.save') }}</button>
         </div>
       </div>
     </div>
@@ -159,9 +155,12 @@ import { ref, computed, onMounted } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { RouterLink, useRouter } from 'vue-router'
 import AppShell from '../components/AppShell.vue'
+import SourceCard from '../components/SourceCard.vue'
 import { useSourcesStore, SOURCES, type SourceId } from '../stores/sources'
 import { syncNow } from '../api/sync'
+import { connectGoogle, type SaveSourcePayload } from '../api/sources'
 import { listTasks } from '../api/tasks'
+import { formatDateTime } from '../utils/datetime'
 import type { Task } from '../types'
 
 const { t } = useI18n()
@@ -172,7 +171,18 @@ const tab = ref<'connectors' | 'history' | 'dlq'>('connectors')
 const syncing = ref(false)
 const tasks = ref<Task[]>([])
 const toast = ref('')
-const pollMinutes = 5
+// Scheduler default when a source has no explicit poll_minutes in its config
+// (matches app_meta.poll_minutes default in the Rust core).
+const DEFAULT_POLL = 15
+function pollFor(source: string): number {
+  const v = sources.configs[source]?.poll_minutes
+  return typeof v === 'number' && v > 0 ? v : DEFAULT_POLL
+}
+// Representative cadence for the top bar: the shortest configured interval.
+const pollMinutes = computed(() => {
+  const vals = realSources.map(pollFor)
+  return vals.length ? Math.min(...vals) : DEFAULT_POLL
+})
 
 const realSources = SOURCES
 
@@ -204,29 +214,26 @@ function sourceLabel(source: string): string {
 function taskCount(source: string): number {
   return tasks.value.filter((task) => task.source === source).length
 }
-function hasSecret(source: string): boolean {
-  return sources.hasSecret[source] ?? false
-}
 function cardSub(source: SourceId): string {
   const cfg = sources.configs[source] || {}
-  const space = (cfg.space || cfg.spaceUrl || cfg.org || '') as string
+  const space = (cfg.space_url || cfg.client_id || '') as string
   return space ? String(space) : '—'
 }
 function lastSyncLabel(source: string): string {
   const row = sources.statusFor(source)
   if (!row?.last_synced_at) return t('status.never')
-  return new Date(row.last_synced_at).toLocaleString()
+  return formatDateTime(row.last_synced_at)
 }
 function watermarkLabel(source: string): string {
   const row = sources.statusFor(source)
-  return row?.last_synced_at ? new Date(row.last_synced_at).toISOString().slice(0, 16) + 'Z' : '—'
+  return row?.last_synced_at ? formatDateTime(row.last_synced_at) : '—'
 }
 const lastSyncedAllLabel = computed(() => {
   const times = sources.status.map((s) => s.last_synced_at).filter(Boolean) as string[]
   if (times.length === 0) return t('status.never')
   const sorted = times.sort()
   const latest = sorted[sorted.length - 1]
-  return new Date(latest).toLocaleString()
+  return formatDateTime(latest)
 })
 
 function badgeClass(source: string): string {
@@ -246,32 +253,53 @@ function badgeDot(source: string): string {
   return cls === 'ok' ? 'var(--green)' : cls === 'err' ? 'var(--red)' : 'var(--text-3)'
 }
 
-// --- config modal ---
+// --- config modal (reuses the tested SourceCard so config keys, secret input,
+// validation and Google OAuth match the backend's expected schema) ---
 const configModal = ref<SourceId | null>(null)
-const cfgEnabled = ref(true)
-const cfgSpace = ref('')
-const cfgPoll = ref('5')
-const cfgProjects = ref('')
 
 function openConfig(source: SourceId) {
   configModal.value = source
-  const cfg = sources.configs[source] || {}
-  cfgEnabled.value = sources.statusFor(source)?.enabled ?? true
-  cfgSpace.value = String(cfg.space || cfg.spaceUrl || cfg.org || '')
-  cfgPoll.value = String(cfg.pollMinutes || pollMinutes)
-  cfgProjects.value = String(cfg.projects || '')
 }
 
-async function saveConfig() {
-  const source = configModal.value
-  if (!source) return
-  const cfg = { ...(sources.configs[source] || {}), space: cfgSpace.value, pollMinutes: Number(cfgPoll.value) || pollMinutes, projects: cfgProjects.value }
+function handleErr(e: unknown) {
+  // Any secret-requiring action fails with `Locked` while the vault is locked.
+  if (String(e).toLowerCase().includes('locked')) {
+    router.push('/unlock')
+  } else {
+    showToast(String(e))
+  }
+}
+
+async function onCardSave(payload: SaveSourcePayload) {
   try {
-    await sources.save({ source, enabled: cfgEnabled.value, config_json: JSON.stringify(cfg) })
+    await sources.save(payload)
     showToast(t('connectors.savedToast'))
     configModal.value = null
+    tasks.value = await listTasks({})
   } catch (e) {
-    if (String(e).toLowerCase().includes('locked')) router.push('/unlock')
+    handleErr(e)
+  }
+}
+
+async function onCardTest(payload: SaveSourcePayload) {
+  // Persist the form first — the backend test reads the saved config/secret,
+  // so testing typed-but-unsaved credentials would fail with "no secret".
+  try {
+    await sources.save(payload)
+    await sources.test(payload.source)
+    showToast(t('settings.tested'))
+  } catch (e) {
+    handleErr(e)
+  }
+}
+
+async function onConnectGoogle(clientId: string, clientSecret: string) {
+  try {
+    await connectGoogle(clientId, clientSecret)
+    await sources.load()
+    showToast(t('settings.tested'))
+  } catch (e) {
+    handleErr(e)
   }
 }
 
@@ -281,7 +309,7 @@ async function togglePause(source: SourceId) {
   try {
     await sources.save({ source, enabled, config_json: JSON.stringify(cfg) })
   } catch (e) {
-    if (String(e).toLowerCase().includes('locked')) router.push('/unlock')
+    handleErr(e)
   }
 }
 

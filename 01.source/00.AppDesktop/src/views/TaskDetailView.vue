@@ -63,8 +63,8 @@
             <div class="side-b">
               <div class="meta-row"><span class="k">Source</span><span class="v">{{ sourceLabel(d.source) }}</span></div>
               <div class="meta-row"><span class="k">External ID</span><span class="v mono">{{ d.external_id || '—' }}</span></div>
-              <div class="meta-row"><span class="k">{{ t('connectors.lastSync') }}</span><span class="v">{{ formatDate(d.source_updated) }}</span></div>
-              <div class="meta-row"><span class="k">Updated</span><span class="v">{{ formatDate(d.updated_at) }}</span></div>
+              <div class="meta-row"><span class="k">{{ t('connectors.lastSync') }}</span><span class="v">{{ formatDateTime(d.source_updated) }}</span></div>
+              <div class="meta-row"><span class="k">Updated</span><span class="v">{{ formatDateTime(d.updated_at) }}</span></div>
             </div>
             <button class="raw-btn">{{ t('taskDetail.viewRaw') }}</button>
           </div>
@@ -101,6 +101,7 @@ import { useRoute, useRouter, RouterLink } from 'vue-router'
 import { openUrl } from '@tauri-apps/plugin-opener'
 import ProjectChrome from '../components/ProjectChrome.vue'
 import { listTasks, listProjects } from '../api/tasks'
+import { formatDate, formatDateTime } from '../utils/datetime'
 import type { Task, Project } from '../types'
 
 const { t } = useI18n()
@@ -156,9 +157,6 @@ function priorityLabel(p: string): string {
   const key = `priority.${p}`
   const label = t(key)
   return label === key ? p : label
-}
-function formatDate(v: string | null): string {
-  return v ? new Date(v).toLocaleString() : '—'
 }
 async function open(url: string) {
   await openUrl(url)

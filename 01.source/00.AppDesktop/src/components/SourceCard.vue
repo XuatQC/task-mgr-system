@@ -62,7 +62,7 @@
       <span v-if="testResult === 'ok'" class="ok">✓ {{ t('settings.tested') }}</span>
       <span v-else-if="testResult === 'error'" class="err">✗ {{ error }}</span>
       <span v-if="lastSynced" class="synced">
-        {{ t('status.lastSynced') }}: {{ lastSynced }}
+        {{ t('status.lastSynced') }}: {{ formatDateTime(lastSynced) }}
       </span>
       <span v-if="lastError" class="err">{{ t('status.error') }}: {{ lastError }}</span>
     </div>
@@ -73,6 +73,7 @@
 import { computed, reactive, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type { SaveSourcePayload } from '../api/sources'
+import { formatDateTime } from '../utils/datetime'
 
 interface Schema {
   config: string[]
@@ -106,7 +107,9 @@ const props = withDefaults(
 
 const emit = defineEmits<{
   save: [payload: SaveSourcePayload]
-  test: []
+  // Emits the current form payload so the parent can persist it before the
+  // backend test (which reads the saved config/secret from the DB).
+  test: [payload: SaveSourcePayload]
   'connect-google': [clientId: string, clientSecret: string]
 }>()
 
@@ -183,7 +186,7 @@ function onTest() {
     return
   }
   validationError.value = ''
-  emit('test')
+  emit('test', buildPayload())
 }
 
 function onSave() {

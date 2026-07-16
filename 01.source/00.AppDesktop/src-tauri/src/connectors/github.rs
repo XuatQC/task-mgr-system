@@ -6,9 +6,11 @@ use async_trait::async_trait;
 const PAGE_SIZE: usize = 100;
 
 /// GitHub Search API queries.
-const Q_ASSIGNED: &str = "assignee:@me is:open";
-// Spec note: on GitHub, "watching" is mapped to review-requested.
-const Q_REVIEW_REQUESTED: &str = "review-requested:@me is:open";
+// GitHub bật "advanced search" mặc định từ 2025-09-04: query không có
+// qualifier loại (is:issue / is:pull-request) sẽ bị trả về 422.
+const Q_ASSIGNED: &str = "assignee:@me is:open is:issue";
+// Spec note: on GitHub, "watching" is mapped to review-requested (chỉ PR mới có).
+const Q_REVIEW_REQUESTED: &str = "review-requested:@me is:open is:pull-request";
 
 pub struct GitHubConnector {
     base: String,
@@ -199,7 +201,7 @@ mod tests {
         let server = MockServer::start().await;
         Mock::given(method("GET"))
             .and(path("/search/issues"))
-            .and(query_param("q", "assignee:@me is:open"))
+            .and(query_param("q", "assignee:@me is:open is:issue"))
             .respond_with(
                 ResponseTemplate::new(200)
                     .set_body_json(serde_json::json!({ "items": [item_json(7)] })),
@@ -208,7 +210,7 @@ mod tests {
             .await;
         Mock::given(method("GET"))
             .and(path("/search/issues"))
-            .and(query_param("q", "review-requested:@me is:open"))
+            .and(query_param("q", "review-requested:@me is:open is:pull-request"))
             .respond_with(
                 ResponseTemplate::new(200).set_body_json(serde_json::json!({ "items": [] })),
             )
@@ -258,7 +260,7 @@ mod tests {
         let server = MockServer::start().await;
         Mock::given(method("GET"))
             .and(path("/search/issues"))
-            .and(query_param("q", "assignee:@me is:open"))
+            .and(query_param("q", "assignee:@me is:open is:issue"))
             .respond_with(
                 ResponseTemplate::new(200).set_body_json(serde_json::json!({ "items": [] })),
             )
@@ -266,7 +268,7 @@ mod tests {
             .await;
         Mock::given(method("GET"))
             .and(path("/search/issues"))
-            .and(query_param("q", "review-requested:@me is:open"))
+            .and(query_param("q", "review-requested:@me is:open is:pull-request"))
             .respond_with(
                 ResponseTemplate::new(200)
                     .set_body_json(serde_json::json!({ "items": [item_json(12)] })),

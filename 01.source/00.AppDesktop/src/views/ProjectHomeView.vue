@@ -133,6 +133,7 @@ import ProjectChrome from '../components/ProjectChrome.vue'
 import NewTodoModal from '../components/NewTodoModal.vue'
 import { listTasks, listProjects, createTodo } from '../api/tasks'
 import { getSyncStatus } from '../api/sync'
+import { formatDate, formatDateTime } from '../utils/datetime'
 import type { Task, Project, NewTodo } from '../types'
 
 const { t } = useI18n()
@@ -197,7 +198,7 @@ function dueLabel(task: Task): string {
   const diffDays = Math.round((due.getTime() - startToday.getTime()) / (24 * 3600 * 1000))
   if (diffDays < 0) return t('project.overdue')
   if (diffDays === 0) return t('project.today')
-  return due.toLocaleDateString()
+  return formatDate(task.due_date)
 }
 function dueClass(task: Task): string {
   if (!task.due_date) return 'mut'
@@ -227,7 +228,7 @@ async function loadData() {
   try {
     const status = await getSyncStatus()
     const row = project.value ? status.find((s) => s.source === project.value!.source) : undefined
-    lastSync.value = row?.last_synced_at ? new Date(row.last_synced_at).toLocaleString() : t('status.never')
+    lastSync.value = row?.last_synced_at ? formatDateTime(row.last_synced_at) : t('status.never')
   } catch {
     lastSync.value = t('status.never')
   }

@@ -70,6 +70,7 @@ import { RouterLink } from 'vue-router'
 import AppShell from '../components/AppShell.vue'
 import { listTasks, listProjects } from '../api/tasks'
 import { getSyncStatus, type SyncStatus } from '../api/sync'
+import { formatDateTime } from '../utils/datetime'
 import type { Task, Project } from '../types'
 
 const { t } = useI18n()
@@ -164,7 +165,7 @@ function progressPct(id: number): number {
 function syncedLabel(source: string): string {
   const row = syncStatus.value.find((s) => s.source === source)
   if (!row || !row.last_synced_at) return t('status.never')
-  return new Date(row.last_synced_at).toLocaleString()
+  return formatDateTime(row.last_synced_at)
 }
 
 onMounted(async () => {
