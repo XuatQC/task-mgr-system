@@ -16,7 +16,6 @@ function applyTheme(theme: AppSettings['theme']) {
   else el.setAttribute('data-theme', theme)
 }
 function applyLanguage(lang: AppSettings['language']) {
-  // @ts-expect-error vue-i18n global locale ref
   i18n.global.locale.value = lang
   try { localStorage.setItem('locale', lang) } catch { /* ignore */ }
 }
