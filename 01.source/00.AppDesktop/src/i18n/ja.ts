@@ -393,7 +393,6 @@ export default {
     channelsNote: 'リマインダーはアプリが起動中/背景（tray + autostart）のみ動作します。再起動時に見逃した期間をキャッチアップスキャンします。',
     dataLocal: 'ローカルデータ',
     database: 'データベース（SQLite）',
-    rawJson: 'raw JSON（監査 / 再生）',
     backupDb: 'データベースをバックアップ',
     backupDbDesc: '手動バックアップ用に .db をエクスポート',
     clearCache: '翻訳キャッシュを削除',

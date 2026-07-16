@@ -393,7 +393,6 @@ export default {
     channelsNote: 'Reminder chỉ chạy khi app đang mở hoặc chạy nền (tray + autostart). Khi khởi động lại, app catch-up scan khoảng thời gian đã lỡ.',
     dataLocal: 'Dữ liệu cục bộ',
     database: 'Database (SQLite)',
-    rawJson: 'Raw JSON (audit / replay)',
     backupDb: 'Sao lưu database',
     backupDbDesc: 'Xuất bản sao .db để backup thủ công',
     clearCache: 'Xoá cache dịch',

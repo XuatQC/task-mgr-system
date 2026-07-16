@@ -203,7 +203,8 @@ const dbSizeLabel = computed(() => {
   const b = settings.dbSize
   if (b < 1024) return `${b} B`
   if (b < 1024 * 1024) return `${(b / 1024).toFixed(1)} KB`
-  return `${(b / (1024 * 1024)).toFixed(1)} MB`
+  if (b < 1024 * 1024 * 1024) return `${(b / (1024 * 1024)).toFixed(1)} MB`
+  return `${(b / (1024 * 1024 * 1024)).toFixed(1)} GB`
 })
 
 async function setLocale(l: 'vi' | 'ja') {
@@ -241,17 +242,21 @@ async function toggleAutostart() {
 }
 
 async function onBackup() {
-  const ts = new Date().toISOString().replace(/[:.]/g, '-')
-  const path = await save({ defaultPath: `tasks-backup-${ts}.db`, filters: [{ name: 'SQLite', extensions: ['db'] }] })
-  if (!path) return
-  await settings.backup(path)
-  flash(t('settings.backupDone'))
+  try {
+    const ts = new Date().toISOString().replace(/[:.]/g, '-')
+    const path = await save({ defaultPath: `tasks-backup-${ts}.db`, filters: [{ name: 'SQLite', extensions: ['db'] }] })
+    if (!path) return
+    await settings.backup(path)
+    flash(t('settings.backupDone'))
+  } catch (e) { flash(String(e)) }
 }
 async function onClearCache() {
-  if (!(await confirm(t('settings.clearCacheConfirm')))) return
-  const n = await settings.runClearCache(90)
-  await settings.loadDbInfo()
-  flash(t('settings.clearCacheDone', { n }))
+  try {
+    if (!(await confirm(t('settings.clearCacheConfirm')))) return
+    const n = await settings.runClearCache(90)
+    await settings.loadDbInfo()
+    flash(t('settings.clearCacheDone', { n }))
+  } catch (e) { flash(String(e)) }
 }
 
 async function onChangePw() {
