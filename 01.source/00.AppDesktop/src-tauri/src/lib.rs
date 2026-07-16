@@ -15,9 +15,14 @@ pub struct Vault(pub Mutex<Option<crate::crypto::CredentialStore>>);
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     use tauri::Manager;
+    use tauri_plugin_autostart::MacosLauncher;
 
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_autostart::init(
+            MacosLauncher::LaunchAgent,
+            None, // no extra launch args
+        ))
         .setup(|app| {
             let db_path = app.path().app_data_dir()?.join("tasks.db");
             let pool = tauri::async_runtime::block_on(db::init_pool(db_path))?;

@@ -47,7 +47,7 @@
             <div class="card">
               <div class="card-h">{{ t('settings.startup') }}</div>
               <div class="card-b">
-                <div class="row"><div><div class="lbl">{{ t('settings.autostart') }}</div><div class="d">{{ t('settings.autostartDesc') }}</div></div><button class="switch" :class="{ off: !sw.autostart }" @click="sw.autostart = !sw.autostart"></button></div>
+                <div class="row"><div><div class="lbl">{{ t('settings.autostart') }}</div><div class="d">{{ t('settings.autostartDesc') }}</div></div><button class="switch" :class="{ off: !autostartOn }" @click="toggleAutostart"></button></div>
                 <div class="row"><div><div class="lbl">{{ t('settings.tray') }}</div><div class="d">{{ t('settings.trayDesc') }}</div></div><button class="switch" :class="{ off: !settings.settings.tray_enabled }" @click="onTray"></button></div>
                 <!-- Applied on next app start; live cadence reload is out of scope (Plan F / scheduler). -->
                 <div class="row"><div><div class="lbl">{{ t('settings.pollLabel') }}</div><div class="d">{{ t('settings.pollDesc') }}</div></div><input class="input" type="number" min="1" v-model.number="pollInput" @change="onPoll" style="min-width:100px" /></div>
@@ -165,6 +165,7 @@ import { useSourcesStore } from '../stores/sources'
 import { useAuthStore } from '../stores/auth'
 import { useSettingsStore } from '../stores/settings'
 import { changeMasterPassword } from '../api/sources'
+import { enable, isEnabled, disable } from '@tauri-apps/plugin-autostart'
 
 const { t, locale } = useI18n()
 const router = useRouter()
@@ -184,8 +185,8 @@ const panels = computed(() => [
 
 const tzInput = ref('Asia/Tokyo')
 const pollInput = ref(15)
+const autostartOn = ref(false)
 const sw = reactive({
-  autostart: false,
   dpa: true,
   pii: true,
   jp: true,
@@ -226,6 +227,12 @@ async function onTray() {
   await settings.setTrayEnabled(!settings.settings.tray_enabled)
   flash(t('settings.saved'))
 }
+async function toggleAutostart() {
+  try {
+    if (autostartOn.value) { await disable(); autostartOn.value = false }
+    else { await enable(); autostartOn.value = true }
+  } catch (e) { flash(String(e)) }
+}
 
 async function onChangePw() {
   pwError.value = ''
@@ -249,6 +256,7 @@ async function onChangePw() {
 onMounted(async () => {
   tzInput.value = settings.settings.timezone
   pollInput.value = settings.settings.poll_minutes
+  try { autostartOn.value = await isEnabled() } catch { /* autostart state optional */ }
   await auth.checkState()
   if (auth.unlocked) await sources.load()
   await settings.load()
