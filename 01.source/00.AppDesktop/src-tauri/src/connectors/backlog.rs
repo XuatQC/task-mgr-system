@@ -115,6 +115,44 @@ impl BacklogConnector {
         resp.json().await.map_err(crate::connectors::net_err)
     }
 
+    pub async fn get_issue(&self, issue_key: &str) -> AppResult<BacklogIssueDetail> {
+        let v = self
+            .get_json(&format!("/api/v2/issues/{}", issue_key), &[])
+            .await?;
+        Ok(BacklogIssueDetail {
+            issue_key: v["issueKey"].as_str().unwrap_or(issue_key).to_string(),
+            summary: v["summary"].as_str().unwrap_or("").to_string(),
+            description: v["description"].as_str().map(|s| s.to_string()),
+            status: v["status"]["name"].as_str().unwrap_or("").to_string(),
+            project_id: v["projectId"].as_i64().unwrap_or(0),
+            assignee_id: v["assignee"]["id"].as_i64(),
+            assignee_name: v["assignee"]["name"].as_str().map(|s| s.to_string()),
+            url: format!("{}/view/{}", self.base, issue_key),
+        })
+    }
+
+    /// Fetch up to 100 comments, oldest first.
+    pub async fn get_comments(&self, issue_key: &str) -> AppResult<Vec<BacklogComment>> {
+        let v = self
+            .get_json(
+                &format!("/api/v2/issues/{}/comments", issue_key),
+                &[("count", "100"), ("order", "asc")],
+            )
+            .await?;
+        let arr = v.as_array().ok_or_else(|| {
+            AppError::Network("backlog: expected JSON array for comments".into())
+        })?;
+        Ok(arr
+            .iter()
+            .map(|c| BacklogComment {
+                id: c["id"].as_i64().unwrap_or(0),
+                author: c["createdUser"]["name"].as_str().map(|s| s.to_string()),
+                created: c["created"].as_str().map(|s| s.to_string()),
+                content: c["content"].as_str().map(|s| s.to_string()),
+            })
+            .collect())
+    }
+
     async fn my_id(&self) -> AppResult<i64> {
         let v = self.get_json("/api/v2/users/myself", &[]).await?;
         v["id"]
@@ -495,6 +533,48 @@ mod tests {
 
         let c = BacklogConnector::new(server.uri(), "APIKEY".into());
         assert!(c.fetch_projects().await.is_err());
+    }
+
+    #[tokio::test]
+    async fn get_issue_maps_detail() {
+        let server = MockServer::start().await;
+        Mock::given(method("GET"))
+            .and(path("/api/v2/issues/PROJ-1"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(serde_json::json!({
+                "issueKey":"PROJ-1","summary":"ログイン","description":"詳細",
+                "projectId":5,"status":{"name":"Open"},
+                "assignee":{"id":7,"name":"田中"}
+            })))
+            .mount(&server)
+            .await;
+        let c = BacklogConnector::new(server.uri(), "APIKEY".into());
+        let d = c.get_issue("PROJ-1").await.unwrap();
+        assert_eq!(d.issue_key, "PROJ-1");
+        assert_eq!(d.summary, "ログイン");
+        assert_eq!(d.description.as_deref(), Some("詳細"));
+        assert_eq!(d.project_id, 5);
+        assert_eq!(d.assignee_id, Some(7));
+        assert_eq!(d.assignee_name.as_deref(), Some("田中"));
+        assert!(d.url.ends_with("/view/PROJ-1"));
+    }
+
+    #[tokio::test]
+    async fn get_comments_maps_and_orders() {
+        let server = MockServer::start().await;
+        Mock::given(method("GET"))
+            .and(path("/api/v2/issues/PROJ-1/comments"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(serde_json::json!([
+                {"id":11,"content":"最初","created":"2026-07-10T00:00:00Z","createdUser":{"name":"A"}},
+                {"id":12,"content":"次","created":"2026-07-11T00:00:00Z","createdUser":{"name":"B"}}
+            ])))
+            .mount(&server)
+            .await;
+        let c = BacklogConnector::new(server.uri(), "APIKEY".into());
+        let cs = c.get_comments("PROJ-1").await.unwrap();
+        assert_eq!(cs.len(), 2);
+        assert_eq!(cs[0].id, 11);
+        assert_eq!(cs[0].content.as_deref(), Some("最初"));
+        assert_eq!(cs[0].author.as_deref(), Some("A"));
     }
 
     #[tokio::test]
