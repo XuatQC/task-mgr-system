@@ -1,0 +1,398 @@
+use crate::connectors::normalized::{NormalizedTask, Relation, SourceStatus};
+use crate::connectors::SourceConnector;
+use crate::error::{AppError, AppResult};
+use async_trait::async_trait;
+use std::collections::HashMap;
+
+const PAGE_SIZE: usize = 100;
+
+pub struct BacklogConnector {
+    base: String,
+    api_key: String,
+    client: reqwest::Client,
+}
+
+impl BacklogConnector {
+    pub fn new(base: String, api_key: String) -> Self {
+        Self {
+            base: base.trim_end_matches('/').to_string(),
+            api_key,
+            client: reqwest::Client::new(),
+        }
+    }
+
+    fn url(&self, path: &str) -> String {
+        format!("{}{}", self.base, path)
+    }
+
+    async fn get_json(
+        &self,
+        path: &str,
+        query: &[(&str, &str)],
+    ) -> AppResult<serde_json::Value> {
+        let mut q: Vec<(&str, &str)> = vec![("apiKey", &self.api_key)];
+        q.extend_from_slice(query);
+        let resp = self
+            .client
+            .get(self.url(path))
+            .query(&q)
+            .send()
+            .await
+            .map_err(crate::connectors::net_err)?;
+        if !resp.status().is_success() {
+            return Err(AppError::Network(format!(
+                "backlog {} on {}",
+                resp.status(),
+                path
+            )));
+        }
+        resp.json()
+            .await
+            .map_err(crate::connectors::net_err)
+    }
+
+    async fn my_id(&self) -> AppResult<i64> {
+        let v = self.get_json("/api/v2/users/myself", &[]).await?;
+        v["id"]
+            .as_i64()
+            .ok_or_else(|| AppError::Network("no myself id".into()))
+    }
+
+    async fn project_key(&self, project_id: i64) -> AppResult<(String, String)> {
+        let v = self
+            .get_json(&format!("/api/v2/projects/{}", project_id), &[])
+            .await?;
+        Ok((
+            v["projectKey"].as_str().unwrap_or("").to_string(),
+            v["name"].as_str().unwrap_or("").to_string(),
+        ))
+    }
+
+    fn map_issue(
+        &self,
+        v: &serde_json::Value,
+        pkey: &str,
+        pname: &str,
+        rel: Relation,
+    ) -> NormalizedTask {
+        let closed = v["status"]["name"]
+            .as_str()
+            .map(|s| s.eq_ignore_ascii_case("closed"))
+            .unwrap_or(false);
+        NormalizedTask {
+            external_id: v["issueKey"].as_str().unwrap_or("").to_string(),
+            project_key: pkey.to_string(),
+            project_name: pname.to_string(),
+            title: v["summary"].as_str().unwrap_or("").to_string(),
+            description: v["description"].as_str().map(|s| s.to_string()),
+            url: Some(format!(
+                "{}/view/{}",
+                self.base,
+                v["issueKey"].as_str().unwrap_or("")
+            )),
+            priority: v["priority"]["name"].as_str().map(|s| s.to_lowercase()),
+            due_date: v["dueDate"].as_str().map(|s| s.to_string()),
+            relation: rel,
+            source_status: if closed {
+                SourceStatus::Closed
+            } else {
+                SourceStatus::Open
+            },
+            source_updated: v["updated"].as_str().map(|s| s.to_string()),
+        }
+    }
+
+    /// Fetch a paginated list of raw issue JSON objects from `path`.
+    ///
+    /// `extract` pulls the issue object out of each list element (identity for
+    /// `/issues`, `["issue"]` for `/watchings`). Loops with `count=100` and an
+    /// increasing `offset` until a page returns < 100 items or `remaining`
+    /// (headroom against [`MAX_TASKS`]) is exhausted.
+    async fn fetch_paged(
+        &self,
+        path: &str,
+        base_query: &[(&str, &str)],
+        remaining: usize,
+        extract: impl Fn(&serde_json::Value) -> serde_json::Value,
+    ) -> AppResult<Vec<serde_json::Value>> {
+        let mut out: Vec<serde_json::Value> = Vec::new();
+        let mut offset: usize = 0;
+        let count = PAGE_SIZE.to_string();
+        loop {
+            if out.len() >= remaining {
+                break;
+            }
+            let offset_str = offset.to_string();
+            let mut q: Vec<(&str, &str)> = base_query.to_vec();
+            q.push(("count", &count));
+            q.push(("offset", &offset_str));
+            let v = self.get_json(path, &q).await?;
+            let arr = v.as_array().ok_or_else(|| {
+                AppError::Network(format!("backlog: expected JSON array at {}", path))
+            })?;
+            let page_len = arr.len();
+            for item in arr {
+                out.push(extract(item));
+            }
+            if page_len < PAGE_SIZE {
+                break;
+            }
+            offset += PAGE_SIZE;
+        }
+        Ok(out)
+    }
+
+    /// Resolve (project_key, project_name) for an issue, using and populating a
+    /// per-fetch cache keyed by `projectId`.
+    async fn resolve_project(
+        &self,
+        issue: &serde_json::Value,
+        cache: &mut HashMap<i64, (String, String)>,
+    ) -> AppResult<(String, String)> {
+        let pid = issue["projectId"].as_i64().unwrap_or(0);
+        if let Some(p) = cache.get(&pid) {
+            return Ok(p.clone());
+        }
+        let p = self.project_key(pid).await?;
+        cache.insert(pid, p.clone());
+        Ok(p)
+    }
+}
+
+#[async_trait]
+impl SourceConnector for BacklogConnector {
+    fn source_id(&self) -> &'static str {
+        "backlog"
+    }
+
+    async fn validate(&self) -> AppResult<()> {
+        self.my_id().await.map(|_| ())
+    }
+
+    async fn fetch_tasks(&self) -> AppResult<Vec<NormalizedTask>> {
+        let max = crate::connectors::MAX_TASKS;
+        let my_id = self.my_id().await?;
+        let my_id_str = my_id.to_string();
+
+        let mut project_cache: HashMap<i64, (String, String)> = HashMap::new();
+        let mut tasks: Vec<NormalizedTask> = Vec::new();
+
+        // Assigned issues.
+        let assigned = self
+            .fetch_paged(
+                "/api/v2/issues",
+                &[("assigneeId[]", &my_id_str)],
+                max,
+                |item| item.clone(),
+            )
+            .await?;
+        for issue in &assigned {
+            let (pkey, pname) = self.resolve_project(issue, &mut project_cache).await?;
+            tasks.push(self.map_issue(issue, &pkey, &pname, Relation::Assigned));
+        }
+
+        // Watched issues (each element wraps the issue under `issue`).
+        // Backlog exposes this as `GET /api/v2/users/:userId/watchings` — the id
+        // is a path segment, NOT a `userId` query param (that path 400s).
+        let remaining = max.saturating_sub(tasks.len());
+        let watchings_path = format!("/api/v2/users/{}/watchings", my_id);
+        let watching = self
+            .fetch_paged(&watchings_path, &[], remaining, |item| item["issue"].clone())
+            .await?;
+        for issue in &watching {
+            let (pkey, pname) = self.resolve_project(issue, &mut project_cache).await?;
+            tasks.push(self.map_issue(issue, &pkey, &pname, Relation::Watching));
+        }
+
+        if tasks.len() >= max {
+            tasks.truncate(max);
+            eprintln!("[backlog] cắt bớt ở {} task", max);
+        }
+
+        Ok(tasks)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use wiremock::matchers::{method, path, query_param};
+    use wiremock::{Mock, MockServer, ResponseTemplate};
+
+    fn issue_json(key: &str) -> serde_json::Value {
+        serde_json::json!({
+            "issueKey": key, "summary": "t", "projectId": 5,
+            "status": {"name": "Open"}, "updated": "2026-07-10T00:00:00Z"
+        })
+    }
+    #[tokio::test]
+    async fn fetch_maps_issues_to_normalized() {
+        let server = MockServer::start().await;
+        Mock::given(method("GET"))
+            .and(path("/api/v2/users/myself"))
+            .respond_with(
+                ResponseTemplate::new(200)
+                    .set_body_json(serde_json::json!({"id":100,"name":"me"})),
+            )
+            .mount(&server)
+            .await;
+        Mock::given(method("GET"))
+            .and(path("/api/v2/issues"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(serde_json::json!([{
+                "issueKey":"PROJ-1","summary":"Fix login","projectId":5,
+                "priority":{"name":"High"},"dueDate":"2026-08-01T00:00:00Z",
+                "status":{"name":"In Progress"},"updated":"2026-07-10T00:00:00Z"
+            }])))
+            .mount(&server)
+            .await;
+        Mock::given(method("GET"))
+            .and(path("/api/v2/users/100/watchings"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(serde_json::json!([])))
+            .mount(&server)
+            .await;
+        Mock::given(method("GET"))
+            .and(path("/api/v2/projects/5"))
+            .respond_with(
+                ResponseTemplate::new(200)
+                    .set_body_json(serde_json::json!({"projectKey":"PROJ","name":"Project"})),
+            )
+            .mount(&server)
+            .await;
+
+        let c = BacklogConnector::new(server.uri(), "APIKEY".into());
+        let tasks = c.fetch_tasks().await.unwrap();
+        assert_eq!(tasks.len(), 1);
+        assert_eq!(tasks[0].external_id, "PROJ-1");
+        assert_eq!(tasks[0].project_key, "PROJ");
+        assert_eq!(
+            tasks[0].relation,
+            crate::connectors::normalized::Relation::Assigned
+        );
+    }
+
+    #[tokio::test]
+    async fn fetch_maps_watching_to_normalized() {
+        let server = MockServer::start().await;
+        Mock::given(method("GET"))
+            .and(path("/api/v2/users/myself"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(serde_json::json!({"id":100})))
+            .mount(&server)
+            .await;
+        Mock::given(method("GET"))
+            .and(path("/api/v2/issues"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(serde_json::json!([])))
+            .mount(&server)
+            .await;
+        Mock::given(method("GET"))
+            .and(path("/api/v2/users/100/watchings"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(serde_json::json!([{
+                "issue": {
+                    "issueKey":"PROJ-9","summary":"Watched item","projectId":5,
+                    "status":{"name":"Open"},"updated":"2026-07-11T00:00:00Z"
+                }
+            }])))
+            .mount(&server)
+            .await;
+        Mock::given(method("GET"))
+            .and(path("/api/v2/projects/5"))
+            .respond_with(
+                ResponseTemplate::new(200)
+                    .set_body_json(serde_json::json!({"projectKey":"PROJ","name":"Project"})),
+            )
+            .mount(&server)
+            .await;
+
+        let c = BacklogConnector::new(server.uri(), "APIKEY".into());
+        let tasks = c.fetch_tasks().await.unwrap();
+        assert_eq!(tasks.len(), 1);
+        assert_eq!(tasks[0].external_id, "PROJ-9");
+        assert_eq!(tasks[0].project_key, "PROJ");
+        assert_eq!(tasks[0].relation, Relation::Watching);
+    }
+
+    #[tokio::test]
+    async fn fetch_returns_err_on_non_array_body() {
+        let server = MockServer::start().await;
+        Mock::given(method("GET"))
+            .and(path("/api/v2/users/myself"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(serde_json::json!({"id":100})))
+            .mount(&server)
+            .await;
+        Mock::given(method("GET"))
+            .and(path("/api/v2/issues"))
+            .respond_with(
+                ResponseTemplate::new(200)
+                    .set_body_json(serde_json::json!({"errors":[{"message":"boom"}]})),
+            )
+            .mount(&server)
+            .await;
+
+        let c = BacklogConnector::new(server.uri(), "APIKEY".into());
+        assert!(c.fetch_tasks().await.is_err());
+    }
+
+    #[tokio::test]
+    async fn backlog_pagination() {
+        let server = MockServer::start().await;
+        Mock::given(method("GET"))
+            .and(path("/api/v2/users/myself"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(serde_json::json!({"id":100})))
+            .mount(&server)
+            .await;
+
+        let page0: Vec<serde_json::Value> =
+            (0..100).map(|i| issue_json(&format!("PROJ-{}", i))).collect();
+        Mock::given(method("GET"))
+            .and(path("/api/v2/issues"))
+            .and(query_param("offset", "0"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(page0))
+            .mount(&server)
+            .await;
+
+        let page1: Vec<serde_json::Value> = (100..105)
+            .map(|i| issue_json(&format!("PROJ-{}", i)))
+            .collect();
+        Mock::given(method("GET"))
+            .and(path("/api/v2/issues"))
+            .and(query_param("offset", "100"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(page1))
+            .mount(&server)
+            .await;
+
+        Mock::given(method("GET"))
+            .and(path("/api/v2/users/100/watchings"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(serde_json::json!([])))
+            .mount(&server)
+            .await;
+        Mock::given(method("GET"))
+            .and(path("/api/v2/projects/5"))
+            .respond_with(
+                ResponseTemplate::new(200)
+                    .set_body_json(serde_json::json!({"projectKey":"PROJ","name":"Project"})),
+            )
+            .mount(&server)
+            .await;
+
+        let c = BacklogConnector::new(server.uri(), "APIKEY".into());
+        let tasks = c.fetch_tasks().await.unwrap();
+        assert_eq!(tasks.len(), 105);
+    }
+
+    #[tokio::test]
+    async fn fetch_returns_err_on_500() {
+        let server = MockServer::start().await;
+        Mock::given(method("GET"))
+            .and(path("/api/v2/users/myself"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(serde_json::json!({"id":100})))
+            .mount(&server)
+            .await;
+        Mock::given(method("GET"))
+            .and(path("/api/v2/issues"))
+            .respond_with(ResponseTemplate::new(500))
+            .mount(&server)
+            .await;
+
+        let c = BacklogConnector::new(server.uri(), "APIKEY".into());
+        assert!(c.fetch_tasks().await.is_err());
+    }
+}

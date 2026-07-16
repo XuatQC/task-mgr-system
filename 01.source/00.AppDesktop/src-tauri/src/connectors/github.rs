@@ -1,0 +1,313 @@
+use crate::connectors::normalized::{NormalizedTask, Relation, SourceStatus};
+use crate::connectors::SourceConnector;
+use crate::error::{AppError, AppResult};
+use async_trait::async_trait;
+
+const PAGE_SIZE: usize = 100;
+
+/// GitHub Search API queries.
+const Q_ASSIGNED: &str = "assignee:@me is:open";
+// Spec note: on GitHub, "watching" is mapped to review-requested.
+const Q_REVIEW_REQUESTED: &str = "review-requested:@me is:open";
+
+pub struct GitHubConnector {
+    base: String,
+    token: String,
+    client: reqwest::Client,
+}
+
+impl GitHubConnector {
+    pub fn new(token: String) -> Self {
+        Self::with_base("https://api.github.com".into(), token)
+    }
+
+    /// Build a connector pointed at `base` (used by tests to target a mock
+    /// server). Trailing '/' is trimmed so path joins stay well-formed.
+    pub fn with_base(base: String, token: String) -> Self {
+        Self {
+            base: base.trim_end_matches('/').to_string(),
+            token,
+            client: reqwest::Client::new(),
+        }
+    }
+
+    fn url(&self, path: &str) -> String {
+        format!("{}{}", self.base, path)
+    }
+
+    async fn get_json(&self, query: &[(&str, &str)]) -> AppResult<serde_json::Value> {
+        let resp = self
+            .client
+            .get(self.url("/search/issues"))
+            .query(query)
+            .header("Authorization", format!("Bearer {}", self.token))
+            .header("User-Agent", "tool-task-aggregator")
+            .header("Accept", "application/vnd.github+json")
+            .send()
+            .await
+            .map_err(crate::connectors::net_err)?;
+        if !resp.status().is_success() {
+            return Err(AppError::Network(format!(
+                "github {} on /search/issues",
+                resp.status()
+            )));
+        }
+        resp.json()
+            .await
+            .map_err(crate::connectors::net_err)
+    }
+
+    /// Derive the "owner/repo" string from a `repository_url` like
+    /// `https://api.github.com/repos/owner/repo` (part after `/repos/`).
+    fn repo_from_url(repository_url: &str) -> String {
+        repository_url
+            .split_once("/repos/")
+            .map(|(_, r)| r)
+            .unwrap_or("")
+            .to_string()
+    }
+
+    fn map_item(it: &serde_json::Value, rel: Relation) -> NormalizedTask {
+        let repo = Self::repo_from_url(it["repository_url"].as_str().unwrap_or(""));
+        let number = it["number"].as_i64().unwrap_or(0);
+        let closed = it["state"]
+            .as_str()
+            .map(|s| s == "closed")
+            .unwrap_or(false);
+
+        // Whether this item is a pull request; reserved for a future PR badge
+        // (YAGNI: not surfaced yet).
+        let is_pr = it.get("pull_request").is_some();
+        let _ = is_pr;
+
+        NormalizedTask {
+            external_id: format!("{}#{}", repo, number),
+            project_key: repo.clone(),
+            project_name: repo,
+            title: it["title"].as_str().unwrap_or("").to_string(),
+            description: it["body"].as_str().map(|s| s.to_string()),
+            url: it["html_url"].as_str().map(|s| s.to_string()),
+            priority: None,
+            due_date: None,
+            relation: rel,
+            source_status: if closed {
+                SourceStatus::Closed
+            } else {
+                SourceStatus::Open
+            },
+            source_updated: it["updated_at"].as_str().map(|s| s.to_string()),
+        }
+    }
+
+    /// Run one search query, paginating until a short page or until the
+    /// `remaining` budget (headroom against [`MAX_TASKS`]) is reached.
+    async fn search_capped(
+        &self,
+        q: &str,
+        rel: Relation,
+        remaining: usize,
+    ) -> AppResult<Vec<NormalizedTask>> {
+        let per_page = PAGE_SIZE.to_string();
+        let mut out: Vec<NormalizedTask> = Vec::new();
+        let mut page: usize = 1;
+        loop {
+            if out.len() >= remaining {
+                break;
+            }
+            let page_str = page.to_string();
+            let v = self
+                .get_json(&[
+                    ("q", q),
+                    ("per_page", &per_page),
+                    ("page", &page_str),
+                ])
+                .await?;
+            // A malformed 200 (items missing / not an array) must be an error,
+            // never a silent "no results" stop-page.
+            let items = v["items"].as_array().ok_or_else(|| {
+                AppError::Network("github: expected `items` array in response".into())
+            })?;
+            let page_len = items.len();
+            for it in items {
+                out.push(Self::map_item(it, rel.clone()));
+            }
+            if page_len < PAGE_SIZE {
+                break;
+            }
+            page += 1;
+        }
+        Ok(out)
+    }
+}
+
+#[async_trait]
+impl SourceConnector for GitHubConnector {
+    fn source_id(&self) -> &'static str {
+        "github"
+    }
+
+    async fn validate(&self) -> AppResult<()> {
+        // Lightweight probe: a single page of one item for the assigned query.
+        // Any HTTP/parse failure surfaces as Err; contents are ignored.
+        let v = self
+            .get_json(&[("q", Q_ASSIGNED), ("per_page", "1"), ("page", "1")])
+            .await?;
+        v["items"].as_array().ok_or_else(|| {
+            AppError::Network("github: expected `items` array in response".into())
+        })?;
+        Ok(())
+    }
+
+    async fn fetch_tasks(&self) -> AppResult<Vec<NormalizedTask>> {
+        let max = crate::connectors::MAX_TASKS;
+        // Thread a shared budget across both queries so the combined per-source
+        // total never exceeds MAX_TASKS. Assigned results are kept first.
+        let mut tasks = self.search_capped(Q_ASSIGNED, Relation::Assigned, max).await?;
+        let remaining = max.saturating_sub(tasks.len());
+        let watching = self
+            .search_capped(Q_REVIEW_REQUESTED, Relation::Watching, remaining)
+            .await?;
+        tasks.extend(watching);
+        if tasks.len() >= max {
+            tasks.truncate(max);
+            eprintln!("[github] cắt bớt ở {}", max);
+        }
+        Ok(tasks)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use wiremock::matchers::{method, path, query_param};
+    use wiremock::{Mock, MockServer, ResponseTemplate};
+
+    fn item_json(number: i64) -> serde_json::Value {
+        serde_json::json!({
+            "number": number,
+            "title": "an issue",
+            "body": "details",
+            "html_url": "https://github.com/owner/repo/issues/7",
+            "repository_url": "https://api.github.com/repos/owner/repo",
+            "state": "open",
+            "updated_at": "2026-07-10T00:00:00Z"
+        })
+    }
+
+    #[tokio::test]
+    async fn github_fetch_maps_assigned() {
+        let server = MockServer::start().await;
+        Mock::given(method("GET"))
+            .and(path("/search/issues"))
+            .and(query_param("q", "assignee:@me is:open"))
+            .respond_with(
+                ResponseTemplate::new(200)
+                    .set_body_json(serde_json::json!({ "items": [item_json(7)] })),
+            )
+            .mount(&server)
+            .await;
+        Mock::given(method("GET"))
+            .and(path("/search/issues"))
+            .and(query_param("q", "review-requested:@me is:open"))
+            .respond_with(
+                ResponseTemplate::new(200).set_body_json(serde_json::json!({ "items": [] })),
+            )
+            .mount(&server)
+            .await;
+
+        let c = GitHubConnector::with_base(server.uri(), "TOKEN".into());
+        let tasks = c.fetch_tasks().await.unwrap();
+        assert_eq!(tasks.len(), 1);
+        assert_eq!(tasks[0].project_key, "owner/repo");
+        assert_eq!(tasks[0].external_id, "owner/repo#7");
+        assert_eq!(tasks[0].relation, Relation::Assigned);
+    }
+
+    #[tokio::test]
+    async fn github_pagination() {
+        let server = MockServer::start().await;
+        let page1: Vec<serde_json::Value> = (0..100).map(item_json).collect();
+        Mock::given(method("GET"))
+            .and(path("/search/issues"))
+            .and(query_param("page", "1"))
+            .respond_with(
+                ResponseTemplate::new(200).set_body_json(serde_json::json!({ "items": page1 })),
+            )
+            .mount(&server)
+            .await;
+        let page2: Vec<serde_json::Value> = (100..103).map(item_json).collect();
+        Mock::given(method("GET"))
+            .and(path("/search/issues"))
+            .and(query_param("page", "2"))
+            .respond_with(
+                ResponseTemplate::new(200).set_body_json(serde_json::json!({ "items": page2 })),
+            )
+            .mount(&server)
+            .await;
+
+        let c = GitHubConnector::with_base(server.uri(), "TOKEN".into());
+        let tasks = c
+            .search_capped(Q_ASSIGNED, Relation::Assigned, crate::connectors::MAX_TASKS)
+            .await
+            .unwrap();
+        assert_eq!(tasks.len(), 103);
+    }
+
+    #[tokio::test]
+    async fn github_maps_review_requested_to_watching() {
+        let server = MockServer::start().await;
+        Mock::given(method("GET"))
+            .and(path("/search/issues"))
+            .and(query_param("q", "assignee:@me is:open"))
+            .respond_with(
+                ResponseTemplate::new(200).set_body_json(serde_json::json!({ "items": [] })),
+            )
+            .mount(&server)
+            .await;
+        Mock::given(method("GET"))
+            .and(path("/search/issues"))
+            .and(query_param("q", "review-requested:@me is:open"))
+            .respond_with(
+                ResponseTemplate::new(200)
+                    .set_body_json(serde_json::json!({ "items": [item_json(12)] })),
+            )
+            .mount(&server)
+            .await;
+
+        let c = GitHubConnector::with_base(server.uri(), "TOKEN".into());
+        let tasks = c.fetch_tasks().await.unwrap();
+        assert_eq!(tasks.len(), 1);
+        assert_eq!(tasks[0].relation, Relation::Watching);
+        assert_eq!(tasks[0].project_key, "owner/repo");
+        assert_eq!(tasks[0].external_id, "owner/repo#12");
+    }
+
+    #[tokio::test]
+    async fn github_returns_err_on_malformed_body() {
+        let server = MockServer::start().await;
+        Mock::given(method("GET"))
+            .and(path("/search/issues"))
+            .respond_with(
+                ResponseTemplate::new(200)
+                    .set_body_json(serde_json::json!({ "message": "boom" })),
+            )
+            .mount(&server)
+            .await;
+
+        let c = GitHubConnector::with_base(server.uri(), "TOKEN".into());
+        assert!(c.fetch_tasks().await.is_err());
+    }
+
+    #[tokio::test]
+    async fn github_returns_err_on_500() {
+        let server = MockServer::start().await;
+        Mock::given(method("GET"))
+            .and(path("/search/issues"))
+            .respond_with(ResponseTemplate::new(500))
+            .mount(&server)
+            .await;
+
+        let c = GitHubConnector::with_base(server.uri(), "TOKEN".into());
+        assert!(c.fetch_tasks().await.is_err());
+    }
+}

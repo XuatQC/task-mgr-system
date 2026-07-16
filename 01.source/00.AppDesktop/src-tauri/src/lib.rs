@@ -1,0 +1,59 @@
+mod commands;
+mod connectors;
+mod crypto;
+mod db;
+mod error;
+mod models;
+mod repository;
+mod sync;
+
+use std::sync::Mutex;
+
+/// In-memory vault holding the derived AES key after unlock. `None` while locked.
+pub struct Vault(pub Mutex<Option<crate::crypto::CredentialStore>>);
+
+#[cfg_attr(mobile, tauri::mobile_entry_point)]
+pub fn run() {
+    use tauri::Manager;
+
+    tauri::Builder::default()
+        .plugin(tauri_plugin_opener::init())
+        .setup(|app| {
+            let db_path = app.path().app_data_dir()?.join("tasks.db");
+            let pool = tauri::async_runtime::block_on(db::init_pool(db_path))?;
+            // Read the global poll cadence from app_meta (minutes); default 15.
+            let default_minutes = tauri::async_runtime::block_on(async {
+                let row: Option<(String,)> =
+                    sqlx::query_as("SELECT value FROM app_meta WHERE key = 'poll_minutes'")
+                        .fetch_optional(&pool)
+                        .await
+                        .ok()
+                        .flatten();
+                row.and_then(|r| r.0.parse::<u64>().ok()).unwrap_or(15)
+            });
+            app.manage(pool.clone());
+            app.manage(Vault(Mutex::new(None)));
+            sync::scheduler::spawn(app.handle().clone(), pool, default_minutes);
+            Ok(())
+        })
+        .invoke_handler(tauri::generate_handler![
+            commands::auth::is_initialized,
+            commands::auth::setup_master_password,
+            commands::auth::unlock,
+            commands::auth::is_unlocked,
+            commands::auth::change_master_password_cmd,
+            commands::tasks::list_tasks_cmd,
+            commands::tasks::create_todo_cmd,
+            commands::tasks::set_task_status_cmd,
+            commands::tasks::delete_todo_cmd,
+            commands::tasks::list_projects_cmd,
+            commands::sync::sync_now_cmd,
+            commands::sync::get_sync_status_cmd,
+            commands::settings::save_source_config_cmd,
+            commands::settings::test_connection_cmd,
+            commands::settings::get_source_config_cmd,
+            commands::oauth::connect_google_cmd,
+        ])
+        .run(tauri::generate_context!())
+        .expect("error while running tauri application");
+}

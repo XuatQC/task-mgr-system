@@ -1,0 +1,377 @@
+use crate::error::AppResult;
+use crate::models::{NewTodo, Task, TaskFilter};
+use chrono::Utc;
+use sqlx::SqlitePool;
+
+pub(crate) fn now() -> String {
+    Utc::now().to_rfc3339()
+}
+
+pub async fn create_todo(pool: &SqlitePool, t: NewTodo) -> AppResult<i64> {
+    let ts = now();
+    let row: (i64,) = sqlx::query_as(
+        "INSERT INTO tasks(source, external_id, project_id, title, description, status, relation, priority, due_date, created_at, updated_at)
+         VALUES('manual', NULL, ?, ?, ?, 'open', 'manual', ?, ?, ?, ?) RETURNING id")
+        .bind(t.project_id).bind(t.title).bind(t.description)
+        .bind(t.priority).bind(t.due_date).bind(&ts).bind(&ts)
+        .fetch_one(pool).await?;
+    Ok(row.0)
+}
+
+pub async fn set_status(pool: &SqlitePool, id: i64, status: &str) -> AppResult<()> {
+    let completed = if status == "done" { Some(now()) } else { None };
+    sqlx::query("UPDATE tasks SET status=?, completed_at=?, updated_at=? WHERE id=?")
+        .bind(status)
+        .bind(completed)
+        .bind(now())
+        .bind(id)
+        .execute(pool)
+        .await?;
+    Ok(())
+}
+
+pub async fn delete_todo(pool: &SqlitePool, id: i64) -> AppResult<()> {
+    sqlx::query("DELETE FROM tasks WHERE id=? AND source='manual'")
+        .bind(id)
+        .execute(pool)
+        .await?;
+    Ok(())
+}
+
+/// Normalized task input already resolved to a local `project_id` (the sync
+/// layer resolves it from a `NormalizedTask` before calling upsert).
+pub struct SourceTaskInput {
+    pub source: String,
+    pub external_id: String,
+    pub project_id: i64,
+    pub title: String,
+    pub description: Option<String>,
+    pub url: Option<String>,
+    pub priority: Option<String>,
+    pub due_date: Option<String>,
+    pub relation: String,
+    pub source_status_closed: bool,
+    pub source_updated: Option<String>,
+}
+
+/// Insert or update a task fetched from a source. A user's `done` status is
+/// preserved across syncs; only the source-derived status transitions between
+/// `open` and `archived`.
+pub async fn upsert_from_source(pool: &SqlitePool, t: &SourceTaskInput) -> AppResult<()> {
+    let ts = now();
+    // status khi insert mới: 'archived' nếu nguồn đã đóng, ngược lại 'open'
+    let new_status = if t.source_status_closed {
+        "archived"
+    } else {
+        "open"
+    };
+    sqlx::query(
+        "INSERT INTO tasks(source, external_id, project_id, title, description, url, status, relation, priority, due_date, source_updated, created_at, updated_at)
+         VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)
+         ON CONFLICT(source, external_id) WHERE external_id IS NOT NULL DO UPDATE SET
+           project_id=excluded.project_id, title=excluded.title, description=excluded.description,
+           url=excluded.url, priority=excluded.priority, due_date=excluded.due_date,
+           relation=excluded.relation, source_updated=excluded.source_updated, updated_at=excluded.updated_at,
+           -- giữ 'done' của người dùng; chỉ đổi status khi nguồn đóng, hoặc từ archived về open khi nguồn mở lại
+           status = CASE
+             WHEN tasks.status='done' THEN 'done'
+             WHEN excluded.status='archived' THEN 'archived'
+             ELSE 'open' END")
+        .bind(&t.source).bind(&t.external_id).bind(t.project_id).bind(&t.title)
+        .bind(&t.description).bind(&t.url).bind(new_status).bind(&t.relation)
+        .bind(&t.priority).bind(&t.due_date).bind(&t.source_updated).bind(&ts).bind(&ts)
+        .execute(pool).await?;
+    Ok(())
+}
+
+/// Chuyển sang 'archived' các task 'open' của nguồn `source` mà external_id KHÔNG
+/// nằm trong `present`. KHÔNG đụng task 'done' hay 'manual'. `present` = danh sách
+/// external_id vừa fetch được.
+pub async fn archive_missing(pool: &SqlitePool, source: &str, present: &[String]) -> AppResult<()> {
+    let mut tx = pool.begin().await?;
+    let rows: Vec<(i64, Option<String>)> =
+        sqlx::query_as("SELECT id, external_id FROM tasks WHERE source=? AND status='open'")
+            .bind(source)
+            .fetch_all(&mut *tx)
+            .await?;
+    let present: std::collections::HashSet<&String> = present.iter().collect();
+    for (id, ext) in rows {
+        if let Some(e) = ext {
+            if !present.contains(&e) {
+                sqlx::query("UPDATE tasks SET status='archived', updated_at=? WHERE id=?")
+                    .bind(now())
+                    .bind(id)
+                    .execute(&mut *tx)
+                    .await?;
+            }
+        }
+    }
+    tx.commit().await?;
+    Ok(())
+}
+
+pub async fn list_tasks(pool: &SqlitePool, f: TaskFilter) -> AppResult<Vec<Task>> {
+    let mut sql = String::from("SELECT * FROM tasks WHERE 1=1");
+    if f.project_id.is_some() {
+        sql.push_str(" AND project_id = ?");
+    }
+    if f.source.is_some() {
+        sql.push_str(" AND source = ?");
+    }
+    if f.status.is_some() {
+        sql.push_str(" AND status = ?");
+    }
+    if f.relation.is_some() {
+        sql.push_str(" AND relation = ?");
+    }
+    if f.search.is_some() {
+        sql.push_str(" AND title LIKE ?");
+    }
+    sql.push_str(" ORDER BY (due_date IS NULL), due_date, created_at DESC");
+    let mut q = sqlx::query_as::<_, Task>(&sql);
+    if let Some(v) = f.project_id {
+        q = q.bind(v);
+    }
+    if let Some(v) = &f.source {
+        q = q.bind(v);
+    }
+    if let Some(v) = &f.status {
+        q = q.bind(v);
+    }
+    if let Some(v) = &f.relation {
+        q = q.bind(v);
+    }
+    if let Some(v) = &f.search {
+        q = q.bind(format!("%{}%", v));
+    }
+    Ok(q.fetch_all(pool).await?)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::db::init_pool;
+    use crate::models::{NewTodo, TaskFilter};
+
+    async fn pool(name: &str) -> sqlx::SqlitePool {
+        let tmp =
+            std::env::temp_dir().join(format!("tool_task_test_{}_{}.db", std::process::id(), name));
+        std::fs::remove_file(&tmp).ok();
+        init_pool(tmp).await.unwrap()
+    }
+
+    #[tokio::test]
+    async fn create_and_toggle_done() {
+        let p = pool("toggle").await;
+        let id = create_todo(
+            &p,
+            NewTodo {
+                title: "Gọi khách".into(),
+                description: None,
+                project_id: None,
+                priority: Some("high".into()),
+                due_date: None,
+            },
+        )
+        .await
+        .unwrap();
+        let open = list_tasks(
+            &p,
+            TaskFilter {
+                status: Some("open".into()),
+                ..Default::default()
+            },
+        )
+        .await
+        .unwrap();
+        assert_eq!(open.len(), 1);
+        set_status(&p, id, "done").await.unwrap();
+        let done = list_tasks(
+            &p,
+            TaskFilter {
+                status: Some("done".into()),
+                ..Default::default()
+            },
+        )
+        .await
+        .unwrap();
+        assert_eq!(done.len(), 1);
+        assert!(done[0].completed_at.is_some());
+    }
+
+    #[tokio::test]
+    async fn filter_by_project() {
+        let p = pool("filter").await;
+        let pid = crate::repository::projects::upsert_project(&p, "backlog", "X", "X", None)
+            .await
+            .unwrap();
+        create_todo(
+            &p,
+            NewTodo {
+                title: "a".into(),
+                description: None,
+                project_id: Some(pid),
+                priority: None,
+                due_date: None,
+            },
+        )
+        .await
+        .unwrap();
+        create_todo(
+            &p,
+            NewTodo {
+                title: "b".into(),
+                description: None,
+                project_id: None,
+                priority: None,
+                due_date: None,
+            },
+        )
+        .await
+        .unwrap();
+        let f = list_tasks(
+            &p,
+            TaskFilter {
+                project_id: Some(pid),
+                ..Default::default()
+            },
+        )
+        .await
+        .unwrap();
+        assert_eq!(f.len(), 1);
+        assert_eq!(f[0].title, "a");
+    }
+
+    #[tokio::test]
+    async fn upsert_keeps_user_done() {
+        let p = pool("upsert_keeps_done").await;
+        let pid = crate::repository::projects::upsert_project(&p, "backlog", "PROJ", "Project", None)
+            .await
+            .unwrap();
+        // lần 1: task mới từ nguồn
+        let n = SourceTaskInput {
+            source: "backlog".into(),
+            external_id: "PROJ-1".into(),
+            project_id: pid,
+            title: "Fix".into(),
+            description: None,
+            url: None,
+            priority: Some("high".into()),
+            due_date: None,
+            relation: "assigned".into(),
+            source_status_closed: false,
+            source_updated: None,
+        };
+        upsert_from_source(&p, &n).await.unwrap();
+        // người dùng đánh dấu done
+        let t = list_tasks(
+            &p,
+            TaskFilter {
+                source: Some("backlog".into()),
+                ..Default::default()
+            },
+        )
+        .await
+        .unwrap();
+        set_status(&p, t[0].id, "done").await.unwrap();
+        // lần 2: nguồn vẫn báo open → KHÔNG được ghi đè done
+        upsert_from_source(&p, &n).await.unwrap();
+        let t2 = list_tasks(
+            &p,
+            TaskFilter {
+                source: Some("backlog".into()),
+                status: Some("done".into()),
+                ..Default::default()
+            },
+        )
+        .await
+        .unwrap();
+        assert_eq!(t2.len(), 1, "task done phải giữ nguyên, không sống lại");
+    }
+
+    #[tokio::test]
+    async fn archive_missing_only_archives_absent_open() {
+        let p = pool("archive_missing").await;
+        let pid = crate::repository::projects::upsert_project(&p, "backlog", "PROJ", "Project", None)
+            .await
+            .unwrap();
+        for k in ["PROJ-1", "PROJ-2", "PROJ-3"] {
+            upsert_from_source(
+                &p,
+                &SourceTaskInput {
+                    source: "backlog".into(),
+                    external_id: k.into(),
+                    project_id: pid,
+                    title: k.into(),
+                    description: None,
+                    url: None,
+                    priority: None,
+                    due_date: None,
+                    relation: "assigned".into(),
+                    source_status_closed: false,
+                    source_updated: None,
+                },
+            )
+            .await
+            .unwrap();
+        }
+        // người dùng done PROJ-2
+        let all = list_tasks(
+            &p,
+            TaskFilter {
+                source: Some("backlog".into()),
+                ..Default::default()
+            },
+        )
+        .await
+        .unwrap();
+        let id2 = all
+            .iter()
+            .find(|t| t.external_id.as_deref() == Some("PROJ-2"))
+            .unwrap()
+            .id;
+        set_status(&p, id2, "done").await.unwrap();
+        // fetch mới chỉ còn PROJ-1 → PROJ-3 biến mất, PROJ-2 done phải giữ
+        archive_missing(&p, "backlog", &["PROJ-1".to_string()])
+            .await
+            .unwrap();
+        let open = list_tasks(
+            &p,
+            TaskFilter {
+                source: Some("backlog".into()),
+                status: Some("open".into()),
+                ..Default::default()
+            },
+        )
+        .await
+        .unwrap();
+        assert_eq!(
+            open.iter()
+                .map(|t| t.external_id.clone().unwrap())
+                .collect::<Vec<_>>(),
+            vec!["PROJ-1"]
+        );
+        let archived = list_tasks(
+            &p,
+            TaskFilter {
+                source: Some("backlog".into()),
+                status: Some("archived".into()),
+                ..Default::default()
+            },
+        )
+        .await
+        .unwrap();
+        assert_eq!(archived.len(), 1); // chỉ PROJ-3
+        let done = list_tasks(
+            &p,
+            TaskFilter {
+                source: Some("backlog".into()),
+                status: Some("done".into()),
+                ..Default::default()
+            },
+        )
+        .await
+        .unwrap();
+        assert_eq!(done.len(), 1); // PROJ-2 vẫn done, KHÔNG bị archive
+    }
+}
