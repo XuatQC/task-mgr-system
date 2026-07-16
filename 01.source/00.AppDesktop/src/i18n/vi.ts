@@ -174,7 +174,11 @@ export default {
     startSync: 'Bắt đầu đồng bộ →',
     finish: 'Hoàn tất',
     notionSoon: 'Chờ capability spike · Phase 2',
-    otherSrc: 'Nguồn khác',
+    connError: 'Kết nối thất bại',
+    syncFailed: 'Đồng bộ lần đầu thất bại',
+    retry: 'Thử lại',
+    syncedAt: 'Thời điểm đồng bộ gần nhất',
+    googleNote: 'Nhập Client ID / Secret rồi bấm "Kết nối Google" để chạy OAuth; token được mã hoá và lưu an toàn.',
   },
   project: {
     home: 'Home',

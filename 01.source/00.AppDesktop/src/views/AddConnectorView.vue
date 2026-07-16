@@ -1,5 +1,4 @@
 <script setup lang="ts">
-// TODO(backend): This wizard is UI-only. Wire step 2 (credential) to sources store save() + test_connection_cmd, step 3/4 to save_source_config_cmd, and step 5 to sync_now_cmd + a real progress stream. Currently all steps use local state and a simulated initial-sync animation.
 import { ref, reactive, computed } from 'vue'
 import { RouterLink, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
@@ -117,6 +116,7 @@ async function onConnectGoogle() {
 }
 
 // Step 3 — projects
+// Informational only — project selection is not yet persisted (no backend command to enumerate/persist projects).
 const projects = ref([
   { on: true, name: 'PROJ_A — Core Platform', key: 'CORE', cnt: '~420 task' },
   { on: true, name: 'PROJ_B — Mobile App', key: 'MOB', cnt: '~260 task' },

@@ -174,7 +174,11 @@ export default {
     startSync: '同期を開始 →',
     finish: '完了',
     notionSoon: '能力調査待ち · Phase 2',
-    otherSrc: 'その他のソース',
+    connError: '接続に失敗しました',
+    syncFailed: '初回同期に失敗しました',
+    retry: '再試行',
+    syncedAt: '最終同期時刻',
+    googleNote: 'クライアント ID / シークレットを入力し「Google に接続」を押すと OAuth 認可が実行され、トークンは暗号化して保存されます。',
   },
   project: {
     home: 'ホーム',
