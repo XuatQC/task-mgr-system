@@ -6,6 +6,7 @@ import { useI18n } from 'vue-i18n'
 import { useSourcesStore, type SourceId } from '../stores/sources'
 import { syncNow } from '../api/sync'
 import { connectGoogle, type SaveSourcePayload } from '../api/sources'
+import { formatDateTime } from '../utils/datetime'
 
 const { t } = useI18n()
 const router = useRouter()
@@ -114,25 +115,37 @@ const redaction = ref(true)
 const notifyNew = ref(true)
 
 // Step 5 — progress
-const progress = ref(0)
 const done = ref(false)
 
-function startSync() {
+const lastSyncedAt = computed(() => sources.statusFor(selectedSrc.value)?.last_synced_at ?? null)
+
+// Real initial sync: commit enabled config, sync, then read back status.
+async function startSync() {
   done.value = false
-  progress.value = 64
-  window.setTimeout(() => {
-    progress.value = 100
-    done.value = true
-  }, 1600)
+  syncError.value = ''
+  syncing.value = true
+  try {
+    await sources.save(buildPayload(true)) // enable + persist poll_minutes
+    await syncNow()
+    await sources.loadStatus()
+    const row = sources.statusFor(selectedSrc.value)
+    if (row?.last_error) syncError.value = row.last_error
+    else done.value = true
+  } catch (e) {
+    if (!routeIfLocked(e)) syncError.value = String(e)
+  } finally {
+    syncing.value = false
+  }
 }
 
 function go(d: number) {
   const next = Math.min(MAX, Math.max(1, cur.value + d))
   cur.value = next
-  if (next === 5) startSync()
+  if (next === 5) void startSync()
 }
 
-function finish() {
+async function finish() {
+  await sources.load() // warm the store before ConnectorsView reads it
   router.push('/connectors')
 }
 </script>
@@ -348,31 +361,27 @@ function finish() {
           <div v-show="cur === 5" class="pane">
             <div class="prog-box" :class="{ done }">
               <div class="prog-ring"></div>
-              <h3>{{ done ? t('wizard.doneTitle') : t('wizard.syncingTitle') }}</h3>
+              <h3>{{ syncError ? t('wizard.syncFailed') : done ? t('wizard.doneTitle') : t('wizard.syncingTitle') }}</h3>
               <p class="lead" style="margin-bottom: 0">
                 {{ done ? t('wizard.doneLead') : t('wizard.syncingLead') }}
               </p>
-              <div v-show="!done" class="bar"><i :style="{ width: progress + '%' }"></i></div>
-              <div v-show="!done" class="log">
-                <div class="ok">✓ Kết nối Backlog OK</div>
-                <div class="ok">✓ PROJ_A — 420/420 task · normalize xong</div>
-                <div class="ok">✓ PROJ_B — 260/260 task · normalize xong</div>
-                <div>⟳ PROJ_C — 148/158 task · đang normalize…</div>
-                <div class="mut">&nbsp;&nbsp;dedup key: (backlog, CORE, id) · watermark cập nhật</div>
+
+              <div v-if="syncing" class="bar"><i style="width: 60%"></i></div>
+
+              <div v-else-if="done" data-test="sync-done" class="result-grid">
+                <div class="rc">
+                  <div class="v" style="color: var(--green)">✓</div>
+                  <div class="k">{{ t('status.lastSynced') }}</div>
+                </div>
+                <div class="rc">
+                  <div class="v" style="font-size: 15px">{{ lastSyncedAt ? formatDateTime(lastSyncedAt) : '—' }}</div>
+                  <div class="k">{{ t('wizard.syncedAt') }}</div>
+                </div>
               </div>
-              <div v-show="done" class="result-grid">
-                <div class="rc">
-                  <div class="v" style="color: var(--green)">838</div>
-                  <div class="k">{{ t('wizard.created') }}</div>
-                </div>
-                <div class="rc">
-                  <div class="v">0</div>
-                  <div class="k">{{ t('wizard.duplicated') }}</div>
-                </div>
-                <div class="rc">
-                  <div class="v" style="color: var(--amber)">2</div>
-                  <div class="k">{{ t('wizard.toDlq') }}</div>
-                </div>
+
+              <div v-else-if="syncError" class="test-row" style="justify-content: center; margin-top: 18px">
+                <span class="err" data-test="sync-error">{{ syncError }}</span>
+                <button class="btn" data-test="retry" :disabled="syncing" @click="startSync">{{ t('wizard.retry') }}</button>
               </div>
             </div>
           </div>

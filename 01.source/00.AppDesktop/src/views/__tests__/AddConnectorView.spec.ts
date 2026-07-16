@@ -118,4 +118,62 @@ describe('AddConnectorView', () => {
     await flushPromises()
     expect(w.find('[data-test=next]').attributes('disabled')).toBeUndefined()
   })
+
+  async function advanceToStep5(w: ReturnType<typeof mountWizard>) {
+    // step 1 -> 2
+    await w.find('[data-test=next]').trigger('click')
+    await w.find('[data-test=field-space_url]').setValue('https://acme.backlog.com')
+    await w.find('[data-test=field-api_token]').setValue('ok')
+    await w.find('[data-test=test-conn]').trigger('click')
+    await flushPromises()
+    await w.find('[data-test=next]').trigger('click') // 2 -> 3
+    await w.find('[data-test=next]').trigger('click') // 3 -> 4
+    await w.find('[data-test=next]').trigger('click') // 4 -> 5 (triggers startSync)
+    await flushPromises()
+  }
+
+  it('step 5: commits enabled config, runs sync_now_cmd, reads status, shows done', async () => {
+    invoke.mockImplementation((cmd: string) => {
+      if (cmd === 'get_sync_status_cmd')
+        return Promise.resolve([{ source: 'backlog', enabled: true, last_synced_at: '2026-07-16T09:00:00Z', last_error: null }])
+      return Promise.resolve(defaultInvoke(cmd))
+    })
+    const w = mountWizard()
+    await advanceToStep5(w)
+
+    // Final commit is enabled=true.
+    const enabledSave = invoke.mock.calls
+      .filter((c) => c[0] === 'save_source_config_cmd')
+      .map((c) => c[1] as { enabled: boolean })
+      .some((a) => a.enabled === true)
+    expect(enabledSave).toBe(true)
+    expect(invoke.mock.calls.some((c) => c[0] === 'sync_now_cmd')).toBe(true)
+    expect(w.find('[data-test=sync-done]').exists()).toBe(true)
+
+    await w.find('[data-test=finish]').trigger('click')
+    await flushPromises()
+    expect(push).toHaveBeenCalledWith('/connectors')
+  })
+
+  it('step 5: surfaces last_error from status without navigating', async () => {
+    invoke.mockImplementation((cmd: string) => {
+      if (cmd === 'get_sync_status_cmd')
+        return Promise.resolve([{ source: 'backlog', enabled: true, last_synced_at: null, last_error: 'rate limited' }])
+      return Promise.resolve(defaultInvoke(cmd))
+    })
+    const w = mountWizard()
+    await advanceToStep5(w)
+    expect(w.find('[data-test=sync-error]').text()).toContain('rate limited')
+    expect(w.find('[data-test=finish]').exists()).toBe(false)
+  })
+
+  it('step 5: a Locked error during sync routes to /unlock', async () => {
+    invoke.mockImplementation((cmd: string) => {
+      if (cmd === 'sync_now_cmd') return Promise.reject('locked: master password required')
+      return Promise.resolve(defaultInvoke(cmd))
+    })
+    const w = mountWizard()
+    await advanceToStep5(w)
+    expect(push).toHaveBeenCalledWith('/unlock')
+  })
 })
