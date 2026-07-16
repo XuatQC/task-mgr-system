@@ -1,112 +1,215 @@
 <template>
-  <main class="settings">
-    <header class="settings-head">
-      <button type="button" class="btn btn-ghost" @click="router.push('/')">
-        ← {{ t('settings.back') }}
-      </button>
-      <h1>{{ t('settings.title') }}</h1>
-      <div class="spacer"></div>
-      <LangSwitch />
+  <AppShell>
+    <header class="topbar">
+      <div><h1>{{ t('settings.title') }}</h1><div class="meta">{{ t('settings.subtitle') }}</div></div>
     </header>
 
-    <p v-if="!auth.unlocked" class="locked-banner">
-      🔒 {{ t('unlock.enterTitle') }}
-    </p>
+    <div class="content">
+      <p v-if="!auth.unlocked" class="note warn" style="margin-bottom:16px"><span class="i">🔒</span><span>{{ t('unlock.enterTitle') }}</span></p>
+      <p v-if="toast" class="note" style="margin-bottom:16px"><span class="i">✓</span><span>{{ toast }}</span></p>
 
-    <p v-if="toast" class="toast">{{ toast }}</p>
+      <div class="set-wrap">
+        <nav class="set-nav">
+          <div v-for="p in panels" :key="p.key" class="sn" :class="{ active: panel === p.key }" @click="panel = p.key">
+            <span class="ic">{{ p.icon }}</span> {{ p.label }}
+          </div>
+        </nav>
 
-    <section class="cards">
-      <SourceCard
-        v-for="s in SOURCES"
-        :key="s"
-        :source="s"
-        :config="sources.configs[s] || {}"
-        :has-secret="sources.hasSecret[s] ?? false"
-        :enabled="sources.statusFor(s)?.enabled ?? false"
-        :last-synced="sources.statusFor(s)?.last_synced_at ?? null"
-        :last-error="sources.statusFor(s)?.last_error ?? null"
-        :test-result="sources.testResult[s] ?? null"
-        :error="sources.errors[s] ?? ''"
-        @save="onSave"
-        @test="onTest(s)"
-        @connect-google="onConnectGoogle"
-      />
-    </section>
+        <div>
+          <!-- GENERAL -->
+          <section v-show="panel === 'general'">
+            <div class="card">
+              <div class="card-h">{{ t('settings.appearance') }}</div>
+              <div class="card-b">
+                <div class="row">
+                  <div><div class="lbl">{{ t('settings.lang') }}</div><div class="d">{{ t('settings.langDesc') }}</div></div>
+                  <div class="seg">
+                    <button :class="{ on: locale === 'vi' }" @click="setLocale('vi')">{{ t('settings.tiengViet') }}</button>
+                    <button :class="{ on: locale === 'ja' }" @click="setLocale('ja')">{{ t('settings.japanese') }}</button>
+                    <button disabled title="TODO">{{ t('settings.english') }}</button>
+                  </div>
+                </div>
+                <!-- TODO(backend): theme + timezone are visual only; persist to app_meta + apply. -->
+                <div class="row">
+                  <div><div class="lbl">{{ t('settings.theme') }}</div><div class="d">{{ t('settings.themeDesc') }}</div></div>
+                  <div class="seg">
+                    <button :class="{ on: theme === 'system' }" @click="theme = 'system'">{{ t('settings.system') }}</button>
+                    <button :class="{ on: theme === 'light' }" @click="theme = 'light'">{{ t('settings.light') }}</button>
+                    <button :class="{ on: theme === 'dark' }" @click="theme = 'dark'">{{ t('settings.dark') }}</button>
+                  </div>
+                </div>
+                <div class="row">
+                  <div><div class="lbl">{{ t('settings.tzDefault') }}</div><div class="d">{{ t('settings.tzDesc') }}</div></div>
+                  <input class="input" value="Asia/Tokyo" />
+                </div>
+              </div>
+            </div>
 
-    <section class="pw-section">
-      <h2>{{ t('settings.changePw') }}</h2>
-      <form class="pw-form" @submit.prevent="onChangePw">
-        <div class="field">
-          <span class="field-label">{{ t('changePw.current') }}</span>
-          <input v-model="pw.current" type="password" required />
+            <div class="card">
+              <div class="card-h">{{ t('settings.startup') }}</div>
+              <div class="card-b">
+                <!-- TODO(backend): autostart + tray need Tauri autostart plugin + window config. -->
+                <div class="row"><div><div class="lbl">{{ t('settings.autostart') }}</div><div class="d">{{ t('settings.autostartDesc') }}</div></div><button class="switch" :class="{ off: !sw.autostart }" @click="sw.autostart = !sw.autostart"></button></div>
+                <div class="row"><div><div class="lbl">{{ t('settings.tray') }}</div><div class="d">{{ t('settings.trayDesc') }}</div></div><button class="switch" :class="{ off: !sw.tray }" @click="sw.tray = !sw.tray"></button></div>
+              </div>
+            </div>
+
+            <!-- Master password (real) -->
+            <div class="card">
+              <div class="card-h">{{ t('settings.changePw') }}</div>
+              <div class="card-b">
+                <form class="pw-form" @submit.prevent="onChangePw">
+                  <div class="field"><label>{{ t('changePw.current') }}</label><input v-model="pw.current" type="password" required /></div>
+                  <div class="field"><label>{{ t('changePw.new') }}</label><input v-model="pw.next" type="password" required /></div>
+                  <div class="field"><label>{{ t('changePw.confirm') }}</label><input v-model="pw.confirm" type="password" required /></div>
+                  <p v-if="pwError" class="pw-error">{{ pwError }}</p>
+                  <button type="submit" class="btn primary">{{ t('changePw.submit') }}</button>
+                </form>
+              </div>
+            </div>
+          </section>
+
+          <!-- AI PROVIDER (visual — TODO backend) -->
+          <section v-show="panel === 'ai'">
+            <!-- TODO(backend): AI provider config, keychain-stored API key, DPA/PII flags, monthly budget — no commands yet. -->
+            <div class="card">
+              <div class="card-h">{{ t('settings.aiProvider') }}</div>
+              <div class="card-b">
+                <div class="row"><div><div class="lbl">{{ t('settings.provider') || 'Provider' }}</div><div class="d">{{ t('settings.aiProviderDesc') }}</div></div>
+                  <div class="seg"><button class="on">Claude</button><button>OpenAI</button><button>Ollama</button></div></div>
+                <div class="row"><div><div class="lbl">{{ t('settings.model') }}</div><div class="d">{{ t('settings.modelDesc') }}</div></div><input class="input mono" value="claude-opus-4-8" /></div>
+                <div class="row"><div style="flex:1"><div class="lbl">{{ t('settings.apiKey') }}</div><div class="d">{{ t('settings.apiKeyDesc') }}</div>
+                  <div class="secret" style="margin-top:8px"><span>🔐</span> keychain://ai/api-key <span class="ok">{{ t('connectors.cfgSaved') }}</span></div></div>
+                  <button class="btn">{{ t('settings.changeKey') }}</button></div>
+                <div class="row"><div><div class="lbl">{{ t('settings.dpa') }}</div><div class="d">{{ t('settings.dpaDesc') }}</div></div><button class="switch" :class="{ off: !sw.dpa }" @click="sw.dpa = !sw.dpa"></button></div>
+                <div class="row"><div><div class="lbl">{{ t('settings.pii') }}</div><div class="d">{{ t('settings.piiDesc') }}</div></div><button class="switch" :class="{ off: !sw.pii }" @click="sw.pii = !sw.pii"></button></div>
+              </div>
+            </div>
+            <div class="card">
+              <div class="card-h">{{ t('settings.budget') }}</div>
+              <div class="card-b">
+                <div class="row"><div><div class="lbl">{{ t('settings.budgetCap') }}</div><div class="d">{{ t('settings.budgetCapDesc') }}</div></div><input class="input" value="$20.00" style="min-width:120px" /></div>
+                <div class="row"><div style="flex:1"><div class="lbl">{{ t('settings.usedThisMonth') }}</div><div class="d">$8.40 / $20.00</div><div class="bar"><i></i></div></div><span class="prov">🤖 Claude</span></div>
+              </div>
+            </div>
+          </section>
+
+          <!-- WORKING CALENDAR (visual — TODO backend) -->
+          <section v-show="panel === 'calendar'">
+            <!-- TODO(backend): working calendar (business hours + JP/VN holiday sets) feeds reminder business-day math — not implemented. -->
+            <div class="card">
+              <div class="card-h">{{ t('settings.workingCal') }}</div>
+              <div class="card-b">
+                <div class="row"><div><div class="lbl">{{ t('settings.workHours') }}</div><div class="d">{{ t('settings.workHoursDesc') }}</div></div>
+                  <div style="display:flex;gap:8px"><input class="input" value="09:00" style="min-width:80px" /><span style="align-self:center">→</span><input class="input" value="18:00" style="min-width:80px" /></div></div>
+                <div class="row"><div><div class="lbl">{{ t('settings.jpHolidays') }}</div><div class="d">{{ t('settings.jpHolidaysDesc') }}</div></div><button class="switch" :class="{ off: !sw.jp }" @click="sw.jp = !sw.jp"></button></div>
+                <div class="row"><div><div class="lbl">{{ t('settings.vnHolidays') }}</div><div class="d">{{ t('settings.vnHolidaysDesc') }}</div></div><button class="switch" :class="{ off: !sw.vn }" @click="sw.vn = !sw.vn"></button></div>
+                <div class="row"><div><div class="lbl">{{ t('settings.calRefresh') }}</div><div class="d">{{ t('settings.calRefreshDesc') }}</div></div>
+                  <div class="seg"><button>{{ t('settings.manual') }}</button><button class="on">{{ t('settings.yearly') }}</button></div></div>
+              </div>
+            </div>
+          </section>
+
+          <!-- CHANNELS (visual — TODO backend) -->
+          <section v-show="panel === 'channels'">
+            <!-- TODO(backend): reminder delivery channels (OS toast + Slack webhook) not implemented. -->
+            <div class="card">
+              <div class="card-h">{{ t('settings.channelsTitle') }}</div>
+              <div class="card-b">
+                <div class="row"><div><div class="lbl">{{ t('settings.osNotif') }}</div><div class="d">{{ t('settings.osNotifDesc') }}</div></div><button class="switch" :class="{ off: !sw.os }" @click="sw.os = !sw.os"></button></div>
+                <div class="row"><div style="flex:1"><div class="lbl">{{ t('settings.slackWebhook') }}</div><div class="d">{{ t('settings.slackWebhookDesc') }}</div>
+                  <input class="input mono" style="margin-top:8px;width:100%;min-width:0" value="https://hooks.slack.com/services/•••••••" /></div></div>
+                <div class="row"><div><div class="lbl">{{ t('settings.defaultChannel') }}</div><div class="d">{{ t('settings.defaultChannelDesc') }}</div></div><input class="input" value="#proj-alerts" /></div>
+              </div>
+              <div class="card-b" style="padding-top:0"><div class="note warn"><span class="i">⚠</span><span>{{ t('settings.channelsNote') }}</span></div></div>
+            </div>
+          </section>
+
+          <!-- DATA (visual — TODO backend) -->
+          <section v-show="panel === 'data'">
+            <!-- TODO(backend): open-folder / backup / clear-cache need Tauri commands + real paths & sizes. -->
+            <div class="card">
+              <div class="card-h">{{ t('settings.dataLocal') }}</div>
+              <div class="card-b">
+                <div class="row"><div><div class="lbl">{{ t('settings.database') }}</div><div class="d mono">$APPDATA/TaskManager/app.db</div></div><button class="btn">{{ t('settings.openFolder') }}</button></div>
+                <div class="row"><div><div class="lbl">{{ t('settings.rawJson') }}</div><div class="d mono">$APPDATA/TaskManager/raw</div></div><button class="btn">{{ t('settings.openFolder') }}</button></div>
+                <div class="row"><div><div class="lbl">{{ t('settings.backupDb') }}</div><div class="d">{{ t('settings.backupDbDesc') }}</div></div><button class="btn">{{ t('settings.backupNow') }}</button></div>
+                <div class="row"><div><div class="lbl">{{ t('settings.clearCache') }}</div><div class="d">{{ t('settings.clearCacheDesc') }}</div></div><button class="btn danger">{{ t('settings.clearBtn') }}</button></div>
+              </div>
+            </div>
+          </section>
+
+          <!-- ABOUT -->
+          <section v-show="panel === 'about'">
+            <div class="card">
+              <div class="card-h">{{ t('settings.about') }}</div>
+              <div class="card-b">
+                <div class="row"><div><div class="lbl">{{ t('settings.version') }}</div><div class="d mono">Task Manager Desktop 0.1.0 (MVP) · Tauri</div></div><button class="btn">{{ t('settings.checkUpdate') }}</button></div>
+                <div class="row"><div><div class="lbl">{{ t('settings.autoUpdate') }}</div><div class="d">{{ t('settings.autoUpdateDesc') }}</div></div><button class="switch" :class="{ off: !sw.autoUpdate }" @click="sw.autoUpdate = !sw.autoUpdate"></button></div>
+                <div class="row"><div><div class="lbl">{{ t('settings.license') }}</div><div class="d">SSV · © 2026</div></div></div>
+              </div>
+            </div>
+          </section>
         </div>
-        <div class="field">
-          <span class="field-label">{{ t('changePw.new') }}</span>
-          <input v-model="pw.next" type="password" required />
-        </div>
-        <div class="field">
-          <span class="field-label">{{ t('changePw.confirm') }}</span>
-          <input v-model="pw.confirm" type="password" required />
-        </div>
-        <p v-if="pwError" class="pw-error">{{ pwError }}</p>
-        <button type="submit" class="btn btn-primary">{{ t('changePw.submit') }}</button>
-      </form>
-    </section>
-  </main>
+      </div>
+    </div>
+  </AppShell>
 </template>
 
 <script setup lang="ts">
-import { ref, reactive, onMounted } from 'vue'
+import { ref, reactive, computed, onMounted } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
-import { useSourcesStore, SOURCES } from '../stores/sources'
+import AppShell from '../components/AppShell.vue'
+import { useSourcesStore } from '../stores/sources'
 import { useAuthStore } from '../stores/auth'
-import { changeMasterPassword, connectGoogle, type SaveSourcePayload } from '../api/sources'
-import SourceCard from '../components/SourceCard.vue'
-import LangSwitch from '../components/LangSwitch.vue'
+import { changeMasterPassword } from '../api/sources'
 
-const { t } = useI18n()
+const { t, locale } = useI18n()
 const router = useRouter()
 const sources = useSourcesStore()
 const auth = useAuthStore()
+
+const panel = ref<'general' | 'ai' | 'calendar' | 'channels' | 'data' | 'about'>('general')
+const panels = computed(() => [
+  { key: 'general' as const, icon: '⚙', label: t('settings.navGeneral') },
+  { key: 'ai' as const, icon: '🤖', label: t('settings.navAi') },
+  { key: 'calendar' as const, icon: '📅', label: t('settings.navCalendar') },
+  { key: 'channels' as const, icon: '📡', label: t('settings.navChannels') },
+  { key: 'data' as const, icon: '💾', label: t('settings.navData') },
+  { key: 'about' as const, icon: 'ℹ️', label: t('settings.navAbout') },
+])
+
+const theme = ref<'system' | 'light' | 'dark'>('system')
+const sw = reactive({
+  autostart: false,
+  tray: true,
+  dpa: true,
+  pii: true,
+  jp: true,
+  vn: false,
+  os: true,
+  slack: true,
+  autoUpdate: true,
+})
 
 const toast = ref('')
 const pw = reactive({ current: '', next: '', confirm: '' })
 const pwError = ref('')
 
+function setLocale(l: 'vi' | 'ja') {
+  locale.value = l
+  try {
+    localStorage.setItem('locale', l)
+  } catch {
+    // ignore
+  }
+}
 function flash(msg: string) {
   toast.value = msg
   setTimeout(() => {
     if (toast.value === msg) toast.value = ''
   }, 3000)
-}
-
-async function onSave(payload: SaveSourcePayload) {
-  try {
-    await sources.save(payload)
-    flash(t('settings.tested'))
-  } catch (e) {
-    handleErr(e)
-  }
-}
-
-async function onTest(source: string) {
-  try {
-    await sources.test(source)
-    flash(t('settings.tested'))
-  } catch (e) {
-    handleErr(e)
-  }
-}
-
-async function onConnectGoogle(clientId: string, clientSecret: string) {
-  try {
-    await connectGoogle(clientId, clientSecret)
-    await sources.load()
-    flash(t('settings.tested'))
-  } catch (e) {
-    handleErr(e)
-  }
 }
 
 async function onChangePw() {
@@ -120,17 +223,11 @@ async function onChangePw() {
     pw.current = pw.next = pw.confirm = ''
     flash(t('changePw.success'))
   } catch (e) {
-    pwError.value = String(e).toLowerCase().includes('crypto')
-      ? t('changePw.wrong')
-      : String(e)
-  }
-}
-
-function handleErr(e: unknown) {
-  if (String(e).toLowerCase().includes('locked')) {
-    router.push('/unlock')
-  } else {
-    flash(String(e))
+    if (String(e).toLowerCase().includes('locked')) {
+      router.push('/unlock')
+      return
+    }
+    pwError.value = String(e).toLowerCase().includes('crypto') ? t('changePw.wrong') : String(e)
   }
 }
 
@@ -141,57 +238,118 @@ onMounted(async () => {
 </script>
 
 <style scoped>
-.settings {
-  max-width: 820px;
-  margin: 0 auto;
-  padding: 2rem 1.5rem 4rem;
+.set-wrap {
+  display: grid;
+  grid-template-columns: 212px 1fr;
+  gap: 24px;
+  max-width: 920px;
 }
-.settings-head {
-  display: flex;
-  align-items: center;
-  gap: 1rem;
-  margin-bottom: 1.5rem;
-}
-.settings-head h1 {
-  font-size: var(--fs-xl);
-}
-.spacer {
-  flex: 1;
-}
-.locked-banner {
-  background: var(--warn-weak);
-  color: var(--warn-weak-text);
-  padding: 0.75rem 1rem;
-  border-radius: var(--radius);
-  font-weight: 600;
-}
-.toast {
-  background: var(--primary-weak);
-  color: var(--primary-weak-text);
-  padding: 0.75rem 1rem;
-  border-radius: var(--radius);
-  font-weight: 600;
-}
-.cards {
+.set-nav {
   display: flex;
   flex-direction: column;
-  gap: 1.25rem;
+  gap: 2px;
+  position: sticky;
+  top: 0;
+  height: max-content;
 }
-.pw-section {
-  margin-top: 2.5rem;
+.sn {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  color: var(--text-2);
+  font-size: 13.5px;
+  font-weight: 550;
+  cursor: pointer;
 }
-.pw-section h2 {
-  font-size: var(--fs-lg);
-  margin-bottom: 1rem;
+.sn:hover {
+  background: var(--gray-weak);
+  color: var(--text);
+}
+.sn.active {
+  background: var(--brand-weak);
+  color: var(--brand);
+  font-weight: 650;
+}
+.sn .ic {
+  width: 18px;
+  text-align: center;
+}
+.card .card-b {
+  padding: 8px 16px 16px;
+}
+.row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 13px 0;
+  border-bottom: 1px solid var(--border);
+}
+.row:last-child {
+  border-bottom: none;
+}
+.row .lbl {
+  font-weight: 600;
+  font-size: 13px;
+}
+.row .d {
+  font-size: 11.5px;
+  color: var(--text-3);
+  margin-top: 2px;
+  max-width: 420px;
+}
+.secret {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--text-2);
+  background: var(--green-weak);
+  padding: 8px 11px;
+  border-radius: 8px;
+}
+.secret .ok {
+  margin-left: auto;
+  color: var(--green);
+  font-weight: 600;
+}
+.prov {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 12px;
+  font-weight: 600;
+  background: var(--purple-weak);
+  color: var(--purple);
+  padding: 6px 11px;
+  border-radius: 8px;
+}
+.bar {
+  height: 8px;
+  background: var(--gray-weak);
+  border-radius: 20px;
+  overflow: hidden;
+  max-width: 300px;
+  margin-top: 6px;
+}
+.bar > i {
+  display: block;
+  height: 100%;
+  width: 42%;
+  background: linear-gradient(90deg, var(--brand), var(--purple));
+  border-radius: 20px;
 }
 .pw-form {
   display: flex;
   flex-direction: column;
   gap: 1rem;
   max-width: 420px;
+  padding-top: 8px;
 }
 .pw-error {
-  color: var(--danger);
+  color: var(--red);
   margin: 0;
   font-size: var(--fs-sm);
 }
