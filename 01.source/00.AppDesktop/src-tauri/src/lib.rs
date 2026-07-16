@@ -96,6 +96,8 @@ pub fn run() {
             commands::settings::backup_db_cmd,
             commands::settings::clear_cache_cmd,
             commands::oauth::connect_google_cmd,
+            commands::translate::translate_texts_cmd,
+            commands::translate::check_claude_cli_cmd,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
