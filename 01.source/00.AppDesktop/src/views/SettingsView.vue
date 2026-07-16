@@ -67,27 +67,31 @@
             </div>
           </section>
 
-          <!-- AI PROVIDER (visual — TODO backend) -->
           <section v-show="panel === 'ai'">
-            <!-- TODO(backend): AI provider config, keychain-stored API key, DPA/PII flags, monthly budget — no commands yet. -->
             <div class="card">
               <div class="card-h">{{ t('settings.aiProvider') }}</div>
               <div class="card-b">
-                <div class="row"><div><div class="lbl">{{ t('settings.provider') || 'Provider' }}</div><div class="d">{{ t('settings.aiProviderDesc') }}</div></div>
-                  <div class="seg"><button class="on">Claude</button><button>OpenAI</button><button>Ollama</button></div></div>
-                <div class="row"><div><div class="lbl">{{ t('settings.model') }}</div><div class="d">{{ t('settings.modelDesc') }}</div></div><input class="input mono" value="claude-opus-4-8" /></div>
-                <div class="row"><div style="flex:1"><div class="lbl">{{ t('settings.apiKey') }}</div><div class="d">{{ t('settings.apiKeyDesc') }}</div>
-                  <div class="secret" style="margin-top:8px"><span>🔐</span> keychain://ai/api-key <span class="ok">{{ t('connectors.cfgSaved') }}</span></div></div>
-                  <button class="btn">{{ t('settings.changeKey') }}</button></div>
-                <div class="row"><div><div class="lbl">{{ t('settings.dpa') }}</div><div class="d">{{ t('settings.dpaDesc') }}</div></div><button class="switch" :class="{ off: !sw.dpa }" @click="sw.dpa = !sw.dpa"></button></div>
-                <div class="row"><div><div class="lbl">{{ t('settings.pii') }}</div><div class="d">{{ t('settings.piiDesc') }}</div></div><button class="switch" :class="{ off: !sw.pii }" @click="sw.pii = !sw.pii"></button></div>
-              </div>
-            </div>
-            <div class="card">
-              <div class="card-h">{{ t('settings.budget') }}</div>
-              <div class="card-b">
-                <div class="row"><div><div class="lbl">{{ t('settings.budgetCap') }}</div><div class="d">{{ t('settings.budgetCapDesc') }}</div></div><input class="input" value="$20.00" style="min-width:120px" /></div>
-                <div class="row"><div style="flex:1"><div class="lbl">{{ t('settings.usedThisMonth') }}</div><div class="d">$8.40 / $20.00</div><div class="bar"><i></i></div></div><span class="prov">🤖 Claude</span></div>
+                <div class="row">
+                  <div><div class="lbl">{{ t('settings.aiModel') }}</div><div class="d">{{ t('settings.aiModelDesc') }}</div></div>
+                  <select class="input" :value="settings.settings.ai_model" @change="onModel($event)">
+                    <option value="">Claude Code default</option>
+                    <option value="claude-opus-4-8">Opus 4.8</option>
+                    <option value="claude-sonnet-5">Sonnet 5</option>
+                    <option value="claude-haiku-4-5-20251001">Haiku 4.5</option>
+                  </select>
+                </div>
+                <div class="row">
+                  <div><div class="lbl">{{ t('settings.targetLang') }}</div><div class="d">{{ t('settings.targetLangDesc') }}</div></div>
+                  <div class="seg">
+                    <button :class="{ on: settings.settings.translate_target_lang === 'vi' }" @click="onTargetLang('vi')">VI</button>
+                    <button :class="{ on: settings.settings.translate_target_lang === 'ja' }" @click="onTargetLang('ja')">JA</button>
+                  </div>
+                </div>
+                <div class="row">
+                  <div><div class="lbl">{{ t('settings.cliStatus') }}</div>
+                    <div class="d">{{ cliOk === null ? '…' : cliOk ? t('settings.cliInstalled') : t('settings.cliMissing') }}</div>
+                  </div>
+                </div>
               </div>
             </div>
           </section>
@@ -161,6 +165,7 @@ import { useSourcesStore } from '../stores/sources'
 import { useAuthStore } from '../stores/auth'
 import { useSettingsStore } from '../stores/settings'
 import { changeMasterPassword } from '../api/sources'
+import { checkClaudeCli } from '../api/backlog'
 import { enable, isEnabled, disable } from '@tauri-apps/plugin-autostart'
 import { save, confirm } from '@tauri-apps/plugin-dialog'
 
@@ -183,14 +188,13 @@ const panels = computed(() => [
 const tzInput = ref('Asia/Tokyo')
 const autostartOn = ref(false)
 const sw = reactive({
-  dpa: true,
-  pii: true,
   jp: true,
   vn: false,
   os: true,
   slack: true,
   autoUpdate: true,
 })
+const cliOk = ref<boolean | null>(null)
 
 const toast = ref('')
 const pw = reactive({ current: '', next: '', confirm: '' })
@@ -223,6 +227,14 @@ async function onTimezone() {
 }
 async function onTray() {
   await settings.setTrayEnabled(!settings.settings.tray_enabled)
+  flash(t('settings.saved'))
+}
+async function onModel(e: Event) {
+  await settings.setAiModel((e.target as HTMLSelectElement).value)
+  flash(t('settings.saved'))
+}
+async function onTargetLang(l: 'vi' | 'ja') {
+  await settings.setTargetLang(l)
   flash(t('settings.saved'))
 }
 async function toggleAutostart() {
@@ -275,6 +287,7 @@ onMounted(async () => {
   await auth.checkState()
   if (auth.unlocked) await sources.load()
   await settings.load()
+  try { cliOk.value = await checkClaudeCli() } catch { cliOk.value = false }
   try { await settings.loadDbInfo() } catch { /* db info optional */ }
   tzInput.value = settings.settings.timezone
 })
