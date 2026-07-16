@@ -397,8 +397,6 @@ export default {
     backupDbDesc: 'Xuất bản sao .db để backup thủ công',
     clearCache: 'Xoá cache dịch',
     clearCacheDesc: 'Xoá task đồng bộ đã archive quá 90 ngày (giữ ToDo thủ công & việc đã xong)',
-    pollLabel: 'Chu kỳ polling (phút)',
-    pollDesc: 'Thay đổi áp dụng ở lần khởi động kế tiếp',
     clearCacheConfirm: 'Xoá các task đã archive cũ?',
     clearCacheDone: 'Đã xoá {n} mục',
     backupDone: 'Đã lưu bản sao lưu',

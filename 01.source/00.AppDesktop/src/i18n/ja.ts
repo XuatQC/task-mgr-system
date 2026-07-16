@@ -397,8 +397,6 @@ export default {
     backupDbDesc: '手動バックアップ用に .db をエクスポート',
     clearCache: '翻訳キャッシュを削除',
     clearCacheDesc: '90日以上前にアーカイブされた同期タスクを削除（手動ToDo・完了は保持）',
-    pollLabel: 'ポーリング間隔（分）',
-    pollDesc: '変更は次回起動時に反映されます',
     clearCacheConfirm: '古いアーカイブ済みタスクを削除しますか？',
     clearCacheDone: '{n} 件を削除しました',
     backupDone: 'バックアップを保存しました',

@@ -40,14 +40,6 @@ describe('settings store', () => {
     expect(setSetting).toHaveBeenCalledWith('theme', 'system')
   })
 
-  it('setPollMinutes persist dạng chuỗi', async () => {
-    const s = useSettingsStore()
-    await s.load()
-    await s.setPollMinutes(45)
-    expect(setSetting).toHaveBeenCalledWith('poll_minutes', '45')
-    expect(s.settings.poll_minutes).toBe(45)
-  })
-
   it('runClearCache trả về số task đã xoá', async () => {
     const s = useSettingsStore()
     await s.load()

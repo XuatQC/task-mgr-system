@@ -47,10 +47,6 @@ export const useSettingsStore = defineStore('settings', {
       setDefaultTimezone(tz)
       await setSetting('timezone', tz)
     },
-    async setPollMinutes(n: number) {
-      this.settings.poll_minutes = n
-      await setSetting('poll_minutes', String(n))
-    },
     async setTrayEnabled(on: boolean) {
       this.settings.tray_enabled = on
       await setSetting('tray_enabled', String(on))

@@ -49,8 +49,6 @@
               <div class="card-b">
                 <div class="row"><div><div class="lbl">{{ t('settings.autostart') }}</div><div class="d">{{ t('settings.autostartDesc') }}</div></div><button class="switch" :class="{ off: !autostartOn }" @click="toggleAutostart"></button></div>
                 <div class="row"><div><div class="lbl">{{ t('settings.tray') }}</div><div class="d">{{ t('settings.trayDesc') }}</div></div><button class="switch" :class="{ off: !settings.settings.tray_enabled }" @click="onTray"></button></div>
-                <!-- Applied on next app start; live cadence reload is out of scope (Plan F / scheduler). -->
-                <div class="row"><div><div class="lbl">{{ t('settings.pollLabel') }}</div><div class="d">{{ t('settings.pollDesc') }}</div></div><input class="input" type="number" min="1" v-model.number="pollInput" @change="onPoll" style="min-width:100px" /></div>
               </div>
             </div>
 
@@ -183,7 +181,6 @@ const panels = computed(() => [
 ])
 
 const tzInput = ref('Asia/Tokyo')
-const pollInput = ref(15)
 const autostartOn = ref(false)
 const sw = reactive({
   dpa: true,
@@ -222,12 +219,6 @@ async function onTheme(v: 'system' | 'light' | 'dark') {
 }
 async function onTimezone() {
   await settings.setTimezone(tzInput.value)
-  flash(t('settings.saved'))
-}
-async function onPoll() {
-  const n = Math.max(1, Math.floor(Number(pollInput.value) || 15))
-  pollInput.value = n
-  await settings.setPollMinutes(n)
   flash(t('settings.saved'))
 }
 async function onTray() {
@@ -280,14 +271,12 @@ async function onChangePw() {
 
 onMounted(async () => {
   tzInput.value = settings.settings.timezone
-  pollInput.value = settings.settings.poll_minutes
   try { autostartOn.value = await isEnabled() } catch { /* autostart state optional */ }
   await auth.checkState()
   if (auth.unlocked) await sources.load()
   await settings.load()
   try { await settings.loadDbInfo() } catch { /* db info optional */ }
   tzInput.value = settings.settings.timezone
-  pollInput.value = settings.settings.poll_minutes
 })
 </script>
 
