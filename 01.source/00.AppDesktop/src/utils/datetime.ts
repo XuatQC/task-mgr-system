@@ -1,24 +1,27 @@
 import dayjs from 'dayjs'
+import utc from 'dayjs/plugin/utc'
+import timezone from 'dayjs/plugin/timezone'
 
-/**
- * Shared date/time formatting. Everything is rendered in the machine's LOCAL
- * timezone (dayjs uses the runtime's local zone by default).
- */
+dayjs.extend(utc)
+dayjs.extend(timezone)
 
 const DATETIME_FMT = 'YYYY-MM-DD HH:mm:ss'
 const DATE_FMT = 'YYYY-MM-DD'
+let defaultTz = 'Asia/Tokyo'
 
-/** Full local timestamp `YYYY-MM-DD HH:mm:ss`. Returns `fallback` when the
- *  value is null/empty/unparseable. */
+/** Set the app-wide default timezone (called by the settings store on boot/change). */
+export function setDefaultTimezone(tz: string): void {
+  defaultTz = tz
+}
+
 export function formatDateTime(value: string | number | Date | null | undefined, fallback = '—'): string {
   if (value == null || value === '') return fallback
   const d = dayjs(value)
-  return d.isValid() ? d.format(DATETIME_FMT) : fallback
+  return d.isValid() ? d.tz(defaultTz).format(DATETIME_FMT) : fallback
 }
 
-/** Local date only `YYYY-MM-DD`. */
 export function formatDate(value: string | number | Date | null | undefined, fallback = '—'): string {
   if (value == null || value === '') return fallback
   const d = dayjs(value)
-  return d.isValid() ? d.format(DATE_FMT) : fallback
+  return d.isValid() ? d.tz(defaultTz).format(DATE_FMT) : fallback
 }
