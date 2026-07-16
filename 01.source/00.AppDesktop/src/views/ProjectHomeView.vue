@@ -60,18 +60,6 @@
         </div>
       </section>
 
-      <!-- TRANSLATION -->
-      <section v-show="pane === 'translation'">
-        <div class="main-h"><h2>{{ t('project.translation') }}</h2></div>
-        <div class="card" style="max-width:620px">
-          <div class="card-h">🌐 {{ t('translation.title') }} <span style="margin-left:auto"><RouterLink to="/translation" class="link">{{ t('translation.title') }} →</RouterLink></span></div>
-          <div class="card-b">
-            <div class="mr"><span class="k">{{ t('translation.provider') }}</span><span class="v">Claude (no-train DPA)</span></div>
-            <div class="mr"><span class="k">{{ t('translation.monthlyBudget') }}</span><span class="v">$8,40 / $20,00</span></div>
-          </div>
-        </div>
-      </section>
-
       <!-- MEMBERS -->
       <section v-show="pane === 'members'">
         <div class="main-h"><h2>{{ t('project.members') }}</h2></div>

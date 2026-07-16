@@ -3,7 +3,6 @@
     <RouterLink to="/" class="glogo" :title="t('app.name')">T</RouterLink>
     <RouterLink class="gl" :class="{ on: isDashboard }" to="/">{{ t('nav.dashboard') }}</RouterLink>
     <RouterLink class="gl" :class="{ on: startsWith('/reminders') }" to="/reminders">{{ t('nav.reminders') }}</RouterLink>
-    <RouterLink class="gl" :class="{ on: startsWith('/translation') }" to="/translation">{{ t('nav.translation') }}</RouterLink>
     <RouterLink class="gl" :class="{ on: startsWith('/connectors') }" to="/connectors">{{ t('nav.connectors') }}</RouterLink>
 
     <input class="gsearch" :placeholder="t('nav.searchPlaceholder')" />

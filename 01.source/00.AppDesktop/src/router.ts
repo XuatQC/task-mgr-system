@@ -7,7 +7,6 @@ import TaskDetailView from './views/TaskDetailView.vue'
 import ConnectorsView from './views/ConnectorsView.vue'
 import AddConnectorView from './views/AddConnectorView.vue'
 import RemindersView from './views/RemindersView.vue'
-import TranslationView from './views/TranslationView.vue'
 import NotificationsView from './views/NotificationsView.vue'
 import SettingsView from './views/SettingsView.vue'
 
@@ -21,7 +20,6 @@ const router = createRouter({
     { path: '/connectors', name: 'connectors', component: ConnectorsView },
     { path: '/connectors/add', name: 'add-connector', component: AddConnectorView },
     { path: '/reminders', name: 'reminders', component: RemindersView },
-    { path: '/translation', name: 'translation', component: TranslationView },
     { path: '/notifications', name: 'notifications', component: NotificationsView },
     { path: '/settings', name: 'settings', component: SettingsView },
   ],

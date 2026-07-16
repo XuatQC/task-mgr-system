@@ -60,7 +60,6 @@ const items = computed(() => [
   { key: 'home', icon: '🏠', label: t('project.home'), count: null as number | null },
   { key: 'tasks', icon: '📋', label: t('project.tasks'), count: props.taskCount ?? null },
   { key: 'reminders', icon: '⏰', label: t('project.reminders'), count: null },
-  { key: 'translation', icon: '🌐', label: t('project.translation'), count: null },
   { key: 'members', icon: '👥', label: t('project.members'), count: null },
   { key: 'settings', icon: '⚙', label: t('project.settings'), count: null },
 ])
