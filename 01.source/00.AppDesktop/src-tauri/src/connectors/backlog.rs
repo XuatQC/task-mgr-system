@@ -6,6 +6,46 @@ use std::collections::HashMap;
 
 const PAGE_SIZE: usize = 100;
 
+#[derive(Debug, Clone, serde::Serialize)]
+pub struct BacklogIssueDetail {
+    pub issue_key: String,
+    pub summary: String,
+    pub description: Option<String>,
+    pub status: String,
+    pub project_id: i64,
+    pub assignee_id: Option<i64>,
+    pub assignee_name: Option<String>,
+    pub url: String,
+}
+
+#[derive(Debug, Clone, serde::Serialize)]
+pub struct BacklogComment {
+    pub id: i64,
+    pub author: Option<String>,
+    pub created: Option<String>,
+    pub content: Option<String>,
+}
+
+#[derive(Debug, Clone, serde::Serialize)]
+pub struct BacklogUser {
+    pub id: i64,
+    pub name: String,
+}
+
+/// Build a `BacklogConnector` from a decrypted config triple (returns the
+/// concrete type so callers can use the read/write methods below).
+pub fn build(config_json: &str, secret: &[u8]) -> AppResult<BacklogConnector> {
+    let cfg: serde_json::Value = serde_json::from_str(config_json)
+        .map_err(|e| AppError::Invalid(format!("config_json: {e}")))?;
+    let space = cfg["space_url"]
+        .as_str()
+        .ok_or_else(|| AppError::Invalid("config missing space_url".into()))?;
+    Ok(BacklogConnector::new(
+        format!("https://{}", space),
+        String::from_utf8_lossy(secret).to_string(),
+    ))
+}
+
 pub struct BacklogConnector {
     base: String,
     api_key: String,
@@ -49,6 +89,30 @@ impl BacklogConnector {
         resp.json()
             .await
             .map_err(crate::connectors::net_err)
+    }
+
+    async fn send_form(
+        &self,
+        method: reqwest::Method,
+        path: &str,
+        form: &[(&str, String)],
+    ) -> AppResult<serde_json::Value> {
+        let resp = self
+            .client
+            .request(method, self.url(path))
+            .query(&[("apiKey", &self.api_key)])
+            .form(form)
+            .send()
+            .await
+            .map_err(crate::connectors::net_err)?;
+        if !resp.status().is_success() {
+            return Err(AppError::Network(format!(
+                "backlog {} on {}",
+                resp.status(),
+                path
+            )));
+        }
+        resp.json().await.map_err(crate::connectors::net_err)
     }
 
     async fn my_id(&self) -> AppResult<i64> {
