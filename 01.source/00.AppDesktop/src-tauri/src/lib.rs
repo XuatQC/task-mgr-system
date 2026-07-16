@@ -40,15 +40,15 @@ pub fn run() {
             });
             app.manage(pool.clone());
             app.manage(Vault(Mutex::new(None)));
-            let tray_enabled = tauri::async_runtime::block_on(async {
-                let row: Option<(String,)> =
-                    sqlx::query_as("SELECT value FROM app_meta WHERE key = 'tray_enabled'")
-                        .fetch_optional(&pool)
-                        .await
-                        .ok()
-                        .flatten();
-                row.map(|r| r.0 != "false").unwrap_or(true)
-            });
+            // Tray gate is read once at startup; toggling the setting takes
+            // effect on the next launch (same as poll cadence).
+            let tray_enabled = tauri::async_runtime::block_on(
+                repository::settings::get_meta(&pool, "tray_enabled"),
+            )
+            .ok()
+            .flatten()
+            .map(|v| v != "false")
+            .unwrap_or(true);
             if tray_enabled {
                 let show = MenuItem::with_id(app, "show", "Show", true, None::<&str>)?;
                 let quit = MenuItem::with_id(app, "quit", "Quit", true, None::<&str>)?;
