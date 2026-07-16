@@ -8,49 +8,66 @@
         <RouterLink class="btn" :to="project ? `/project/${project.id}` : '/'">{{ t('taskDetail.breadcrumbBack') }}</RouterLink>
       </div>
 
-      <div class="content-grid">
+      <div v-if="!task" class="content-grid">
+        <div class="col-main"><p class="muted">{{ t('taskDetail.notFound') }}</p></div>
+      </div>
+
+      <div v-else class="content-grid">
         <!-- LEFT -->
         <div class="col-main">
           <div class="head-row">
-            <span class="src-chip" :class="d.source">{{ srcAbbr(d.source) }} {{ sourceLabel(d.source) }}</span>
+            <span class="src-chip" :class="task.source">{{ srcAbbr(task.source) }} {{ sourceLabel(task.source) }}</span>
           </div>
-          <h1 class="title">{{ d.title }}</h1>
+          <h1 class="title">{{ shownTitle }}</h1>
           <div class="id-line">
-            {{ d.external_id || ('#' + d.id) }}
-            <template v-if="d.url"> · <a :href="d.url" @click.prevent="open(d.url!)">{{ t('taskDetail.openOn', { src: sourceLabel(d.source) }) }}</a></template>
+            {{ shownId }}
+            <template v-if="openTarget"> · <a href="#" @click.prevent="open(openTarget!)">{{ t('taskDetail.openOn', { src: sourceLabel(task.source) }) }}</a></template>
           </div>
 
           <div class="badges">
-            <span class="badge status"><span class="lbl">{{ t('taskDetail.statusLabel') }}</span> {{ statusLabel(d.status) }}</span>
-            <span v-if="d.priority" class="badge prio"><span class="lbl">{{ t('taskDetail.priorityLabel') }}</span> {{ priorityLabel(d.priority) }}</span>
-            <span v-if="d.due_date" class="badge due"><span class="lbl">{{ t('taskDetail.dueLabel') }}</span> {{ formatDate(d.due_date) }}</span>
+            <span class="badge status"><span class="lbl">{{ t('taskDetail.statusLabel') }}</span> {{ statusLabel(task.status) }}</span>
+            <span v-if="task.priority" class="badge prio"><span class="lbl">{{ t('taskDetail.priorityLabel') }}</span> {{ priorityLabel(task.priority) }}</span>
+            <span v-if="task.due_date" class="badge due"><span class="lbl">{{ t('taskDetail.dueLabel') }}</span> {{ formatDate(task.due_date) }}</span>
             <span class="badge plain"><span class="lbl">{{ t('taskDetail.projectLabel') }}</span> {{ project?.name || '—' }}</span>
           </div>
 
-          <!-- Description + translation tabs -->
+          <div v-if="isBacklog && cliOk === false" class="warn-note">⚠ <span>{{ t('taskDetail.cliMissing') }}</span></div>
+          <div v-if="isBacklog && locked" class="warn-note">
+            🔒 <span>{{ t('taskDetail.unlockNeeded') }} · <RouterLink to="/unlock">{{ t('unlock.unlock') }}</RouterLink></span>
+          </div>
+
+          <!-- Description -->
           <div class="card">
-            <div class="card-h">{{ t('taskDetail.descTitle') }} <span class="tag">{{ t('taskDetail.descTag') }}</span></div>
+            <div class="card-h">
+              <span>{{ t('taskDetail.descTitle') }}</span>
+              <button
+                v-if="isBacklog"
+                type="button"
+                class="btn btn-primary tr-btn"
+                :disabled="translating || cliOk === false || locked"
+                @click="onTranslate"
+              >
+                🌐 {{ translating ? t('taskDetail.translating') : t('taskDetail.translate') }}
+              </button>
+            </div>
             <div class="card-b">
-              <div class="lang-tabs">
-                <span class="lang-tab" :class="{ on: lang === 'orig' }" @click="lang = 'orig'">原文</span>
-                <span class="lang-tab" :class="{ on: lang === 'vi' }" @click="lang = 'vi'">VI</span>
-                <span class="lang-tab" :class="{ on: lang === 'ja' }" @click="lang = 'ja'">JA</span>
-              </div>
-              <div class="desc">{{ d.description || '—' }}</div>
-              <!-- TODO(backend): per-language translations come from the translation service (not implemented). Only the source description is real. -->
-              <div class="tr-note">🌐 {{ t('taskDetail.trNote') }}</div>
+              <div class="desc">{{ shownDesc || '—' }}</div>
             </div>
           </div>
 
-          <!-- History (placeholder) -->
-          <div class="card">
-            <div class="card-h">{{ t('taskDetail.history') }} <span class="tag">{{ t('taskDetail.historyTag') }}</span></div>
+          <!-- Comments (backlog only) -->
+          <div v-if="isBacklog" class="card">
+            <div class="card-h"><span>{{ t('taskDetail.comments') }}</span></div>
             <div class="card-b">
-              <!-- TODO(backend): needs a task_event append-only table; placeholder timeline from mock. -->
-              <div class="tl">
-                <div class="tl-item"><div class="tl-dot b">●</div><div class="tl-main"><div class="tt">Status: Open → In Progress</div><div class="m">Nguyen V. A · qua incremental sync</div></div></div>
-                <div class="tl-item"><div class="tl-dot a">●</div><div class="tl-main"><div class="tt">Assignee → Nguyen V. A</div><div class="m">Tran T. B</div></div></div>
-                <div class="tl-item"><div class="tl-dot">●</div><div class="tl-main"><div class="tt">Task created</div><div class="m">initial sync</div></div></div>
+              <div v-if="comments.length === 0" class="muted">{{ t('taskDetail.noComments') }}</div>
+              <div v-else class="cmt-list">
+                <div v-for="c in comments" :key="c.id" class="cmt">
+                  <div class="cmt-head">
+                    <span class="cmt-author">{{ c.author || '—' }}</span>
+                    <span class="cmt-time">{{ formatDateTime(c.created) }}</span>
+                  </div>
+                  <div class="cmt-body">{{ c.content || '—' }}</div>
+                </div>
               </div>
             </div>
           </div>
@@ -61,36 +78,25 @@
           <div class="side-card">
             <div class="side-h">{{ t('taskDetail.taskSource') }}</div>
             <div class="side-b">
-              <div class="meta-row"><span class="k">Source</span><span class="v">{{ sourceLabel(d.source) }}</span></div>
-              <div class="meta-row"><span class="k">External ID</span><span class="v mono">{{ d.external_id || '—' }}</span></div>
-              <div class="meta-row"><span class="k">{{ t('connectors.lastSync') }}</span><span class="v">{{ formatDateTime(d.source_updated) }}</span></div>
-              <div class="meta-row"><span class="k">Updated</span><span class="v">{{ formatDateTime(d.updated_at) }}</span></div>
-            </div>
-            <button class="raw-btn">{{ t('taskDetail.viewRaw') }}</button>
-          </div>
-
-          <!-- TODO(backend): mapping trace + identity federation need raw-JSON storage + member federation (not implemented). -->
-          <div class="side-card">
-            <div class="side-h">{{ t('taskDetail.mappingTrace') }}</div>
-            <div class="side-b">
-              <div class="map-field">Status</div>
-              <div class="map-row"><span class="map-raw">"{{ d.status }}"</span><span class="map-arrow">→</span><span class="map-canon">{{ statusLabel(d.status) }}</span></div>
-              <div class="map-field">Priority</div>
-              <div class="map-row"><span class="map-raw">{{ d.priority || 'null' }}</span><span class="map-arrow">→</span><span class="map-canon">{{ d.priority ? priorityLabel(d.priority) : '—' }}</span></div>
-            </div>
-            <div class="warn-note">⚠ <span><b>Complexity / Role</b> = UNDERIVABLE (Phase 4).</span></div>
-          </div>
-
-          <div class="side-card">
-            <div class="side-h">{{ t('taskDetail.identity') }}</div>
-            <div class="side-b">
-              <div class="meta-row"><span class="k">{{ t('taskDetail.member') }}</span><span class="v">Nguyen V. A</span></div>
-              <div class="meta-row"><span class="k">{{ t('taskDetail.match') }}</span><span class="v" style="color:var(--green)">{{ t('taskDetail.confirmed') }}</span></div>
+              <div class="meta-row"><span class="k">Source</span><span class="v">{{ sourceLabel(task.source) }}</span></div>
+              <div class="meta-row"><span class="k">External ID</span><span class="v mono">{{ task.external_id || '—' }}</span></div>
+              <div class="meta-row"><span class="k">{{ t('connectors.lastSync') }}</span><span class="v">{{ formatDateTime(task.source_updated) }}</span></div>
+              <div class="meta-row"><span class="k">Updated</span><span class="v">{{ formatDateTime(task.updated_at) }}</span></div>
             </div>
           </div>
         </div>
       </div>
+
+      <div v-if="toast" class="toast">{{ toast }}</div>
     </main>
+
+    <ReviewTranslationModal
+      v-if="showModal"
+      ref="modalRef"
+      v-bind="modalProps"
+      @close="showModal = false"
+      @submit="onModalSubmit"
+    />
   </ProjectChrome>
 </template>
 
@@ -100,42 +106,41 @@ import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter, RouterLink } from 'vue-router'
 import { openUrl } from '@tauri-apps/plugin-opener'
 import ProjectChrome from '../components/ProjectChrome.vue'
+import ReviewTranslationModal from '../components/ReviewTranslationModal.vue'
 import { listTasks, listProjects } from '../api/tasks'
+import { getBacklogIssue, getBacklogProjectUsers, translateTexts, submitBacklogTranslation, checkClaudeCli } from '../api/backlog'
+import { originalBase } from '../utils/translation'
 import { formatDate, formatDateTime } from '../utils/datetime'
-import type { Task, Project } from '../types'
+import type { Task, Project, BacklogIssueDetail, BacklogComment, BacklogUser, TranslateItem, SubmitTranslationPayload } from '../types'
 
 const { t } = useI18n()
 const route = useRoute()
 const router = useRouter()
-
 const taskId = computed(() => Number(route.params.id))
 const task = ref<Task | null>(null)
 const project = ref<Project | null>(null)
-const lang = ref<'orig' | 'vi' | 'ja'>('orig')
+const detail = ref<BacklogIssueDetail | null>(null)
+const comments = ref<BacklogComment[]>([])
+const users = ref<BacklogUser[]>([])
+const locked = ref(false)
+const cliOk = ref<boolean | null>(null)
+const translating = ref(false)
+const showModal = ref(false)
+const modalRef = ref<InstanceType<typeof ReviewTranslationModal> | null>(null)
+const modalProps = ref<any>(null)
+const toast = ref('')
 
-// Fallback demo task so the layout still matches the mock when the id has no
-// backing row (e.g. a synthetic id opened from a placeholder notification).
-const DEMO: Task = {
-  id: 318,
-  source: 'github',
-  external_id: 'saishunkan/core#318',
-  project_id: null,
-  title: 'Login screen crashes when refresh token expires mid-session',
-  description:
-    'When the refresh token expires mid-session, the login screen crashes instead of redirecting the user back to the sign-in page.',
-  url: null,
-  status: 'open',
-  relation: 'assigned',
-  priority: 'high',
-  due_date: '2026-07-16',
-  completed_at: null,
-  source_updated: '2026-07-15T09:42:00Z',
-  created_at: '2026-07-14T15:40:00Z',
-  updated_at: '2026-07-15T09:42:00Z',
+const isBacklog = computed(() => task.value?.source === 'backlog')
+const shownTitle = computed(() => detail.value?.summary ?? task.value?.title ?? '')
+const shownDesc = computed(() => detail.value?.description ?? task.value?.description ?? '')
+const shownId = computed(() => task.value?.external_id || '#' + (task.value?.id ?? ''))
+const openTarget = computed<string | null>(() => detail.value?.url ?? task.value?.url ?? null)
+
+function flash(m: string) {
+  toast.value = m
+  setTimeout(() => { if (toast.value === m) toast.value = '' }, 3000)
 }
-
-const d = computed<Task>(() => task.value ?? DEMO)
-const shownId = computed(() => d.value.external_id || '#' + d.value.id)
+function isLockedErr(e: unknown) { return String(e).toLowerCase().includes('locked') }
 
 function srcAbbr(source: string): string {
   if (source === 'github') return 'GH'
@@ -158,24 +163,78 @@ function priorityLabel(p: string): string {
   const label = t(key)
   return label === key ? p : label
 }
-async function open(url: string) {
-  await openUrl(url)
+
+async function loadBacklog() {
+  try {
+    const p = await getBacklogIssue(taskId.value)
+    detail.value = p.detail
+    comments.value = p.comments
+    locked.value = false
+  } catch (e) {
+    if (isLockedErr(e)) { locked.value = true } else { flash(String(e)) }
+  }
 }
+
+async function onTranslate() {
+  if (locked.value) { router.push('/unlock'); return }
+  if (!task.value || !detail.value) return
+  translating.value = true
+  try {
+    const items: TranslateItem[] = [{ id: 'title', text: originalBase(shownTitle.value) }]
+    if (shownDesc.value) items.push({ id: 'desc', text: shownDesc.value })
+    for (const c of comments.value) if (c.content) items.push({ id: 'c:' + c.id, text: c.content })
+    const results = await translateTexts(items)
+    const map = new Map(results.map((r) => [r.id, r.translated]))
+    users.value = await getBacklogProjectUsers(taskId.value, detail.value.project_id)
+    modalProps.value = {
+      taskId: taskId.value,
+      currentTitle: shownTitle.value,
+      currentAssigneeId: detail.value.assignee_id,
+      titleTranslation: map.get('title') ?? null,
+      descriptionTranslation: map.get('desc') ?? null,
+      commentTranslations: comments.value
+        .filter((c) => map.has('c:' + c.id))
+        .map((c) => ({ id: 'c:' + c.id, text: map.get('c:' + c.id)! })),
+      users: users.value,
+    }
+    showModal.value = true
+  } catch (e) {
+    if (isLockedErr(e)) router.push('/unlock')
+    else flash(String(e))
+  } finally {
+    translating.value = false
+  }
+}
+
+async function onModalSubmit(payload: SubmitTranslationPayload) {
+  try {
+    await submitBacklogTranslation(payload)
+    showModal.value = false
+    flash(t('taskDetail.submitDone'))
+    if (payload.new_title && task.value) task.value.title = payload.new_title
+    await loadBacklog()
+  } catch (e) {
+    if (isLockedErr(e)) { router.push('/unlock'); return }
+    modalRef.value?.fail(String(e))
+  }
+}
+
+async function open(url: string) { await openUrl(url) }
 function goProject() {
   if (project.value) router.push(`/project/${project.value.id}`)
   else router.push('/')
 }
 
 onMounted(async () => {
-  try {
-    const all = await listTasks({})
-    task.value = all.find((x) => x.id === taskId.value) ?? null
-    if (task.value?.project_id != null) {
-      const projects = await listProjects()
-      project.value = projects.find((p) => p.id === task.value!.project_id) ?? null
-    }
-  } catch {
-    task.value = null
+  const all = await listTasks({})
+  task.value = all.find((x) => x.id === taskId.value) ?? null
+  if (task.value?.project_id != null) {
+    const ps = await listProjects()
+    project.value = ps.find((p) => p.id === task.value!.project_id) ?? null
+  }
+  if (isBacklog.value) {
+    checkClaudeCli().then((v) => (cliOk.value = v)).catch(() => (cliOk.value = false))
+    await loadBacklog()
   }
 })
 </script>
@@ -289,85 +348,56 @@ h1.title {
 .card {
   margin-bottom: 18px;
 }
+.card-h {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.tr-btn {
+  font-size: 12px;
+  padding: 5px 12px;
+}
 .desc {
   font-size: 13.5px;
   color: var(--text);
+  white-space: pre-wrap;
 }
-.lang-tabs {
-  display: flex;
-  gap: 6px;
-  margin-bottom: 12px;
-}
-.lang-tab {
-  font-size: 12px;
-  font-weight: 600;
-  padding: 5px 11px;
-  border-radius: 7px;
-  background: var(--gray-weak);
-  color: var(--text-2);
-  cursor: pointer;
-}
-.lang-tab.on {
-  background: var(--purple-weak);
-  color: var(--purple);
-}
-.tr-note {
-  font-size: 11.5px;
+.muted {
+  font-size: 13px;
   color: var(--text-3);
-  margin-top: 10px;
 }
-.tl {
-  padding-left: 6px;
-}
-.tl-item {
+.cmt-list {
   display: flex;
-  gap: 12px;
-  padding-bottom: 16px;
-  position: relative;
+  flex-direction: column;
+  gap: 14px;
 }
-.tl-item:last-child {
+.cmt {
+  border-bottom: 1px solid var(--border);
+  padding-bottom: 12px;
+}
+.cmt:last-child {
+  border-bottom: none;
   padding-bottom: 0;
 }
-.tl-item::before {
-  content: "";
-  position: absolute;
-  left: 8px;
-  top: 20px;
-  bottom: -4px;
-  width: 2px;
-  background: var(--border);
+.cmt-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 4px;
 }
-.tl-item:last-child::before {
-  display: none;
+.cmt-author {
+  font-size: 12.5px;
+  font-weight: 600;
 }
-.tl-dot {
-  width: 18px;
-  height: 18px;
-  border-radius: 50%;
-  background: var(--surface);
-  border: 2px solid var(--border-strong);
-  flex-shrink: 0;
-  display: grid;
-  place-items: center;
-  font-size: 9px;
-  z-index: 1;
-}
-.tl-dot.b {
-  border-color: var(--brand);
-  color: var(--brand);
-}
-.tl-dot.a {
-  border-color: var(--amber);
-  color: var(--amber);
-}
-.tl-main .tt {
-  font-size: 13px;
-  font-weight: 550;
-}
-.tl-main .m {
+.cmt-time {
   font-size: 11.5px;
   color: var(--text-3);
-  margin-top: 1px;
+}
+.cmt-body {
+  font-size: 13px;
+  color: var(--text);
+  white-space: pre-wrap;
 }
 .side-card {
   background: var(--surface);
@@ -407,74 +437,32 @@ h1.title {
   text-align: right;
   font-weight: 550;
 }
-.map-row {
-  display: grid;
-  grid-template-columns: 1fr auto 1fr;
-  gap: 8px;
-  align-items: center;
-  padding: 9px 0;
-  border-bottom: 1px solid var(--border);
-  font-size: 12px;
-}
-.map-row:last-child {
-  border-bottom: none;
-}
-.map-raw {
-  font-family: var(--mono);
-  font-size: 11.5px;
-  color: var(--text-2);
-  background: var(--surface-2);
-  border: 1px solid var(--border);
-  border-radius: 5px;
-  padding: 3px 7px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.map-arrow {
-  color: var(--text-3);
-}
-.map-canon {
-  font-weight: 600;
-}
-.map-field {
-  font-size: 11px;
-  color: var(--text-3);
-  text-transform: uppercase;
-  letter-spacing: 0.3px;
-  font-weight: 600;
-  margin-top: 8px;
-}
 .warn-note {
   display: flex;
   gap: 8px;
-  font-size: 11.5px;
+  font-size: 12px;
   color: var(--amber);
   background: var(--amber-weak);
   padding: 9px 11px;
   border-radius: 8px;
-  margin: 10px 15px 14px;
+  margin-bottom: 16px;
 }
-.raw-btn {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  width: calc(100% - 30px);
-  margin: 0 15px 14px;
-  justify-content: center;
-  padding: 9px;
-  border: 1px dashed var(--border-strong);
-  border-radius: 8px;
-  background: var(--surface-2);
-  color: var(--text-2);
-  font-size: 12px;
-  font-weight: 550;
-  cursor: pointer;
-  font-family: inherit;
-}
-.raw-btn:hover {
-  border-color: var(--brand);
+.warn-note a {
   color: var(--brand);
+  font-weight: 600;
+}
+.toast {
+  position: fixed;
+  bottom: 20px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: var(--text);
+  color: var(--surface);
+  padding: 10px 18px;
+  border-radius: 8px;
+  font-size: 13px;
+  box-shadow: var(--shadow-lg);
+  z-index: 50;
 }
 @media (max-width: 980px) {
   .content-grid {
