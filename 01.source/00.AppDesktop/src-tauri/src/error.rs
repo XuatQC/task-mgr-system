@@ -14,6 +14,8 @@ pub enum AppError {
     Invalid(String),
     #[error("network error: {0}")]
     Network(String),
+    #[error("tool error: {0}")]
+    Tool(String),
 }
 
 impl Serialize for AppError {
