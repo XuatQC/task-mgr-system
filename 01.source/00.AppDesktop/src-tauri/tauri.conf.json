@@ -12,6 +12,7 @@
   "app": {
     "windows": [
       {
+        "label": "main",
         "title": "Task Aggregator",
         "width": 1200,
         "height": 820,

@@ -14,6 +14,8 @@ pub struct Vault(pub Mutex<Option<crate::crypto::CredentialStore>>);
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    use tauri::menu::{Menu, MenuItem};
+    use tauri::tray::TrayIconBuilder;
     use tauri::Manager;
     use tauri_plugin_autostart::MacosLauncher;
 
@@ -38,6 +40,34 @@ pub fn run() {
             });
             app.manage(pool.clone());
             app.manage(Vault(Mutex::new(None)));
+            let tray_enabled = tauri::async_runtime::block_on(async {
+                let row: Option<(String,)> =
+                    sqlx::query_as("SELECT value FROM app_meta WHERE key = 'tray_enabled'")
+                        .fetch_optional(&pool)
+                        .await
+                        .ok()
+                        .flatten();
+                row.map(|r| r.0 != "false").unwrap_or(true)
+            });
+            if tray_enabled {
+                let show = MenuItem::with_id(app, "show", "Show", true, None::<&str>)?;
+                let quit = MenuItem::with_id(app, "quit", "Quit", true, None::<&str>)?;
+                let menu = Menu::with_items(app, &[&show, &quit])?;
+                TrayIconBuilder::new()
+                    .icon(app.default_window_icon().unwrap().clone())
+                    .menu(&menu)
+                    .on_menu_event(|app, event| match event.id.as_ref() {
+                        "show" => {
+                            if let Some(w) = app.get_webview_window("main") {
+                                let _ = w.show();
+                                let _ = w.set_focus();
+                            }
+                        }
+                        "quit" => app.exit(0),
+                        _ => {}
+                    })
+                    .build(app)?;
+            }
             sync::scheduler::spawn(app.handle().clone(), pool, default_minutes);
             Ok(())
         })
