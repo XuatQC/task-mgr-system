@@ -18,6 +18,18 @@ pub async fn sync_source(
     source: &str,
     conn: &dyn SourceConnector,
 ) -> AppResult<usize> {
+    // Best-effort: ghi mọi project user thuộc về (kể cả project chưa có task nào
+    // được giao/theo dõi) để chúng vẫn hiện ở sidebar. Lỗi ở đây KHÔNG chặn sync
+    // task và KHÔNG kích hoạt archive — chỉ bỏ qua.
+    match conn.fetch_projects().await {
+        Ok(projs) => {
+            for p in &projs {
+                projects::upsert_project(pool, source, &p.key, &p.name, None).await?;
+            }
+        }
+        Err(e) => eprintln!("[{source}] fetch_projects lỗi (bỏ qua): {e}"),
+    }
+
     let fetched: Vec<NormalizedTask> = conn.fetch_tasks().await?; // lỗi → dừng, không archive
 
     let mut present = Vec::with_capacity(fetched.len());
@@ -165,7 +177,9 @@ async fn maybe_refresh_google_with_base(
 
 #[cfg(test)]
 mod test_helpers {
-    use crate::connectors::normalized::{NormalizedTask, Relation, SourceStatus};
+    use crate::connectors::normalized::{
+        NormalizedProject, NormalizedTask, Relation, SourceStatus,
+    };
     use crate::connectors::SourceConnector;
     use crate::error::{AppError, AppResult};
     use async_trait::async_trait;
@@ -188,13 +202,25 @@ mod test_helpers {
 
     pub struct FakeConnector {
         ok: Option<Vec<NormalizedTask>>,
+        projects: Vec<NormalizedProject>,
     }
     impl FakeConnector {
         pub fn ok(v: Vec<NormalizedTask>) -> Self {
-            Self { ok: Some(v) }
+            Self {
+                ok: Some(v),
+                projects: vec![],
+            }
         }
         pub fn err() -> Self {
-            Self { ok: None }
+            Self {
+                ok: None,
+                projects: vec![],
+            }
+        }
+        /// Attach member projects returned by `fetch_projects`.
+        pub fn with_projects(mut self, projects: Vec<NormalizedProject>) -> Self {
+            self.projects = projects;
+            self
         }
     }
     #[async_trait]
@@ -210,6 +236,9 @@ mod test_helpers {
                 Some(v) => Ok(v.clone()),
                 None => Err(AppError::Network("fake fetch failed".into())),
             }
+        }
+        async fn fetch_projects(&self) -> AppResult<Vec<NormalizedProject>> {
+            Ok(self.projects.clone())
         }
     }
 }
@@ -292,6 +321,32 @@ mod tests {
                 .map(|t| t.external_id.clone().unwrap())
                 .collect::<Vec<_>>(),
             vec!["OLD-1"]
+        );
+    }
+
+    #[tokio::test]
+    async fn sync_upserts_member_projects_without_tasks() {
+        use crate::connectors::normalized::NormalizedProject;
+        let p = pool("member_projects").await;
+        // Nguồn trả 1 task ở project "HAS" + 2 project thành viên, trong đó "EMPTY"
+        // không có task nào.
+        let conn = FakeConnector::ok(vec![fake_task("backlog", "HAS", "T-1")]).with_projects(vec![
+            NormalizedProject {
+                key: "HAS".into(),
+                name: "Has Tasks".into(),
+            },
+            NormalizedProject {
+                key: "EMPTY".into(),
+                name: "No Tasks".into(),
+            },
+        ]);
+        sync_source(&p, "backlog", &conn).await.unwrap();
+        let all = projects::list_projects(&p).await.unwrap();
+        let keys: Vec<String> = all.iter().map(|pr| pr.external_key.clone()).collect();
+        assert!(keys.contains(&"HAS".to_string()));
+        assert!(
+            keys.contains(&"EMPTY".to_string()),
+            "project thành viên không có task vẫn phải được tạo"
         );
     }
 

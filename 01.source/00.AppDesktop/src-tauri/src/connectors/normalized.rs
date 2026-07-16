@@ -10,6 +10,17 @@ pub enum Relation {
     Watching,
 }
 
+/// A project the user belongs to at a source, independent of whether any task
+/// currently references it. Lets sync surface member projects that have no
+/// assigned/watched tasks yet.
+#[derive(Debug, Clone, PartialEq)]
+pub struct NormalizedProject {
+    /// Stable machine key for the project (e.g. "PROJ", "owner/repo").
+    pub key: String,
+    /// Human-readable display name for the project.
+    pub name: String,
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub struct NormalizedTask {
     pub external_id: String,

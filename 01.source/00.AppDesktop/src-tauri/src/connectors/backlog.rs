@@ -1,4 +1,4 @@
-use crate::connectors::normalized::{NormalizedTask, Relation, SourceStatus};
+use crate::connectors::normalized::{NormalizedProject, NormalizedTask, Relation, SourceStatus};
 use crate::connectors::SourceConnector;
 use crate::error::{AppError, AppResult};
 use async_trait::async_trait;
@@ -167,6 +167,24 @@ impl SourceConnector for BacklogConnector {
 
     async fn validate(&self) -> AppResult<()> {
         self.my_id().await.map(|_| ())
+    }
+
+    /// All projects the caller has joined (`GET /api/v2/projects`). For a
+    /// non-admin API key this returns exactly the member projects — so a project
+    /// the user belongs to but has no assigned/watched issue in still shows up.
+    async fn fetch_projects(&self) -> AppResult<Vec<NormalizedProject>> {
+        let v = self.get_json("/api/v2/projects", &[]).await?;
+        let arr = v.as_array().ok_or_else(|| {
+            AppError::Network("backlog: expected JSON array at /api/v2/projects".into())
+        })?;
+        Ok(arr
+            .iter()
+            .map(|p| NormalizedProject {
+                key: p["projectKey"].as_str().unwrap_or("").to_string(),
+                name: p["name"].as_str().unwrap_or("").to_string(),
+            })
+            .filter(|p| !p.key.is_empty())
+            .collect())
     }
 
     async fn fetch_tasks(&self) -> AppResult<Vec<NormalizedTask>> {
@@ -376,6 +394,43 @@ mod tests {
         let c = BacklogConnector::new(server.uri(), "APIKEY".into());
         let tasks = c.fetch_tasks().await.unwrap();
         assert_eq!(tasks.len(), 105);
+    }
+
+    #[tokio::test]
+    async fn fetch_projects_maps_member_projects() {
+        let server = MockServer::start().await;
+        Mock::given(method("GET"))
+            .and(path("/api/v2/projects"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(serde_json::json!([
+                {"id": 1, "projectKey": "PROJ", "name": "Project One"},
+                {"id": 2, "projectKey": "EMPTY", "name": "No Tasks Here"},
+                {"id": 3, "projectKey": "", "name": "skipped: blank key"}
+            ])))
+            .mount(&server)
+            .await;
+
+        let c = BacklogConnector::new(server.uri(), "APIKEY".into());
+        let projects = c.fetch_projects().await.unwrap();
+        assert_eq!(projects.len(), 2);
+        assert_eq!(projects[0].key, "PROJ");
+        assert_eq!(projects[0].name, "Project One");
+        assert_eq!(projects[1].key, "EMPTY");
+    }
+
+    #[tokio::test]
+    async fn fetch_projects_errs_on_non_array_body() {
+        let server = MockServer::start().await;
+        Mock::given(method("GET"))
+            .and(path("/api/v2/projects"))
+            .respond_with(
+                ResponseTemplate::new(200)
+                    .set_body_json(serde_json::json!({"errors": [{"message": "boom"}]})),
+            )
+            .mount(&server)
+            .await;
+
+        let c = BacklogConnector::new(server.uri(), "APIKEY".into());
+        assert!(c.fetch_projects().await.is_err());
     }
 
     #[tokio::test]

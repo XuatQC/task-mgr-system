@@ -6,7 +6,7 @@ pub mod normalized;
 
 use crate::error::{AppError, AppResult};
 use async_trait::async_trait;
-use normalized::NormalizedTask;
+use normalized::{NormalizedProject, NormalizedTask};
 
 /// Trần an toàn số task lấy về mỗi nguồn/lần sync (spec mục 5).
 /// Implementers of [`SourceConnector::fetch_tasks`] must self-cap at this limit.
@@ -31,6 +31,13 @@ pub trait SourceConnector: Send + Sync {
     async fn validate(&self) -> AppResult<()>;
     /// Fetch and return normalized tasks; implementers self-cap at [`MAX_TASKS`].
     async fn fetch_tasks(&self) -> AppResult<Vec<NormalizedTask>>;
+    /// Fetch the projects the user belongs to at this source, so member projects
+    /// with no assigned/watched task still appear in the UI. Best-effort: sync
+    /// treats a failure here as non-fatal (it must not block task sync). Default
+    /// returns empty for sources without a project concept.
+    async fn fetch_projects(&self) -> AppResult<Vec<NormalizedProject>> {
+        Ok(vec![])
+    }
 }
 
 /// Construct the appropriate [`SourceConnector`] from a decrypted config triple.
