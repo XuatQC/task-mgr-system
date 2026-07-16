@@ -1,6 +1,7 @@
 use crate::error::AppResult;
 use serde::Serialize;
 use sqlx::SqlitePool;
+use std::path::Path;
 
 pub async fn get_meta(pool: &SqlitePool, key: &str) -> AppResult<Option<String>> {
     let row: Option<(String,)> = sqlx::query_as("SELECT value FROM app_meta WHERE key = ?")
@@ -48,6 +49,39 @@ pub async fn get_settings(pool: &SqlitePool) -> AppResult<AppSettings> {
         .map(|v| v != "false")
         .unwrap_or(true);
     Ok(AppSettings { theme, timezone, language, poll_minutes, tray_enabled })
+}
+
+/// Xoá "cache": các task `archived` (không phải done/manual) cũ hơn `days` ngày.
+/// KHÔNG bao giờ đụng tới open/done/manual. Trả về số dòng đã xoá.
+pub async fn clear_cache(pool: &SqlitePool, days: i64) -> AppResult<u64> {
+    let cutoff = (chrono::Utc::now() - chrono::Duration::days(days)).to_rfc3339();
+    let res = sqlx::query(
+        "DELETE FROM tasks \
+         WHERE status = 'archived' AND relation != 'manual' AND updated_at < ?",
+    )
+    .bind(cutoff)
+    .execute(pool)
+    .await?;
+    Ok(res.rows_affected())
+}
+
+#[derive(Debug, Serialize)]
+pub struct DbInfo {
+    pub path: String,
+    pub size_bytes: u64,
+}
+
+/// Đường dẫn + kích thước file DB hiện tại (để hiển thị ở UI).
+pub async fn db_info(_pool: &SqlitePool, db_path: &Path) -> AppResult<DbInfo> {
+    let size_bytes = std::fs::metadata(db_path).map(|m| m.len()).unwrap_or(0);
+    Ok(DbInfo { path: db_path.to_string_lossy().into_owned(), size_bytes })
+}
+
+/// Copy file DB ra `dst` (backup thủ công). Pure file copy.
+pub async fn backup_file(src: &Path, dst: &Path) -> AppResult<()> {
+    std::fs::copy(src, dst)
+        .map_err(|e| crate::error::AppError::Invalid(format!("backup failed: {e}")))?;
+    Ok(())
 }
 
 #[cfg(test)]
@@ -112,5 +146,65 @@ mod tests {
         let pool = pool("bad_poll").await;
         set_setting(&pool, "poll_minutes", "abc").await.unwrap();
         assert_eq!(get_settings(&pool).await.unwrap().poll_minutes, 15);
+    }
+
+    #[tokio::test]
+    async fn clear_cache_chi_xoa_archived_cu() {
+        // clear_cache xoá task archived cũ hơn N ngày; giữ open/done/manual và archived mới
+        let pool = pool("clear").await;
+        // 4 task: archived cũ (xoá), archived mới (giữ), done cũ (giữ), manual cũ (giữ)
+        let old = "2000-01-01T00:00:00+00:00";
+        let now = chrono::Utc::now().to_rfc3339();
+        for (src, ext, status, rel, upd) in [
+            ("github", Some("1"), "archived", "assigned", old),
+            ("github", Some("2"), "archived", "assigned", now.as_str()),
+            ("github", Some("3"), "done", "assigned", old),
+            ("manual", None, "archived", "manual", old),
+        ] {
+            sqlx::query(
+                "INSERT INTO tasks(source,external_id,title,status,relation,created_at,updated_at) \
+                 VALUES(?,?,?,?,?,?,?)",
+            )
+            .bind(src).bind(ext).bind("t").bind(status).bind(rel).bind(old).bind(upd)
+            .execute(&pool).await.unwrap();
+        }
+        let deleted = clear_cache(&pool, 90).await.unwrap();
+        assert_eq!(deleted, 1);
+        let remaining: (i64,) = sqlx::query_as("SELECT COUNT(*) FROM tasks")
+            .fetch_one(&pool).await.unwrap();
+        assert_eq!(remaining.0, 3);
+    }
+
+    #[tokio::test]
+    async fn db_info_bao_cao_path_va_size() {
+        // db_info trả về path chứa 'tasks' hoặc file tồn tại và size > 0 sau migrate
+        let tmp = std::env::temp_dir()
+            .join(format!("tool_settings_test_{}_dbinfo.db", std::process::id()));
+        std::fs::remove_file(&tmp).ok();
+        let pool = crate::db::init_pool(tmp.clone()).await.unwrap();
+        let info = db_info(&pool, &tmp).await.unwrap();
+        assert_eq!(info.path, tmp.to_string_lossy());
+        assert!(info.size_bytes > 0);
+        std::fs::remove_file(&tmp).ok();
+    }
+
+    #[tokio::test]
+    async fn backup_file_sao_chep_ra_dich() {
+        // backup_file copy src -> dst, file đích tồn tại và cùng kích thước
+        let tmp = std::env::temp_dir()
+            .join(format!("tool_settings_test_{}_bk_src.db", std::process::id()));
+        let dst = std::env::temp_dir()
+            .join(format!("tool_settings_test_{}_bk_dst.db", std::process::id()));
+        std::fs::remove_file(&tmp).ok();
+        std::fs::remove_file(&dst).ok();
+        crate::db::init_pool(tmp.clone()).await.unwrap();
+        backup_file(&tmp, &dst).await.unwrap();
+        assert!(dst.exists());
+        assert_eq!(
+            std::fs::metadata(&tmp).unwrap().len(),
+            std::fs::metadata(&dst).unwrap().len()
+        );
+        std::fs::remove_file(&tmp).ok();
+        std::fs::remove_file(&dst).ok();
     }
 }
