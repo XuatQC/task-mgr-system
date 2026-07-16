@@ -93,6 +93,23 @@ describe('AddConnectorView', () => {
     expect(push).toHaveBeenCalledWith('/unlock')
   })
 
+  it('step 2: a non-locked save failure surfaces the error (not swallowed)', async () => {
+    invoke.mockImplementation((cmd: string) => {
+      if (cmd === 'save_source_config_cmd') return Promise.reject('disk full')
+      return Promise.resolve(defaultInvoke(cmd))
+    })
+    const w = mountWizard()
+    await w.find('[data-test=field-space_url]').setValue('https://acme.backlog.com')
+    await w.find('[data-test=field-api_token]').setValue('x')
+    await w.find('[data-test=test-conn]').trigger('click')
+    await flushPromises()
+    // save failed before test ran, so test_connection_cmd never fired...
+    expect(invoke.mock.calls.some((c) => c[0] === 'test_connection_cmd')).toBe(false)
+    // ...but the failure is shown, not silently swallowed, and Next stays gated.
+    expect(w.find('[data-test=conn-error]').text()).toContain('disk full')
+    expect(push).not.toHaveBeenCalled()
+  })
+
   it('step 2: GitHub test sends config {poll_minutes} + secret=token', async () => {
     const w = mountWizard()
     await w.find('[data-test=src-github]').trigger('click')

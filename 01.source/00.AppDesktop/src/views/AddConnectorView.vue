@@ -90,7 +90,13 @@ async function testConnection() {
     await sources.save(buildPayload(false))
     await sources.test(selectedSrc.value) // sets testResult/errors; rethrows on fail
   } catch (e) {
-    routeIfLocked(e) // non-locked errors already surfaced via store.errors
+    // test() populates testResult/errors itself, but a save() failure (before
+    // test runs) leaves testResult null so the error span wouldn't render.
+    // Surface any non-locked failure as an explicit 'error' result.
+    if (!routeIfLocked(e)) {
+      sources.testResult[selectedSrc.value] = 'error'
+      sources.errors[selectedSrc.value] = String(e)
+    }
   } finally {
     busy.value = false
   }
