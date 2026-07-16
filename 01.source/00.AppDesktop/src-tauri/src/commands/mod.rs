@@ -1,4 +1,5 @@
 pub mod auth;
+pub mod backlog;
 pub mod oauth;
 pub mod settings;
 pub mod sync;
