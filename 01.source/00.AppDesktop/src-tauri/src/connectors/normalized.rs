@@ -38,4 +38,22 @@ pub struct NormalizedTask {
     pub source_status: SourceStatus,
     /// Source-native last-updated timestamp string (RFC3339 where available).
     pub source_updated: Option<String>,
+    // ---- Trường "giàu" (Backlog đầy đủ; GitHub/Google một phần; còn lại None) ----
+    pub issue_type: Option<String>,
+    pub category: Option<String>,
+    pub milestone: Option<String>,
+    pub version: Option<String>,
+    pub assignee_id: Option<String>,
+    pub assignee_name: Option<String>,
+    /// Tên trạng thái gốc theo nguồn (vd "処理中"/"In Progress"). Khác với
+    /// `source_status` (chỉ Open/Closed dùng cho logic archive).
+    pub status_native: Option<String>,
+    pub start_date: Option<String>,
+    pub estimated_hours: Option<f64>,
+    pub actual_hours: Option<f64>,
+    pub parent_external_id: Option<String>,
+    pub is_parent: bool,
+    pub has_attachments: bool,
+    /// JSON đã serialize (resolution, custom fields/phân loại lỗi, creator, created…).
+    pub extra_json: Option<String>,
 }

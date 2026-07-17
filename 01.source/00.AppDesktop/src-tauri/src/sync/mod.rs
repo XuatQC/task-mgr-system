@@ -53,11 +53,21 @@ pub async fn sync_source(
             .to_string(),
             source_status_closed: nt.source_status == SourceStatus::Closed,
             source_updated: nt.source_updated.clone(),
-            // Trường "giàu" chưa map từ NormalizedTask ở task này → giữ None/false.
-            issue_type: None, category: None, milestone: None, version: None,
-            assignee_id: None, assignee_name: None, status_native: None, start_date: None,
-            estimated_hours: None, actual_hours: None, parent_external_id: None,
-            is_parent: false, has_attachments: false, extra_json: None,
+            // Bắc cầu trường "giàu" từ NormalizedTask sang SourceTaskInput.
+            issue_type: nt.issue_type.clone(),
+            category: nt.category.clone(),
+            milestone: nt.milestone.clone(),
+            version: nt.version.clone(),
+            assignee_id: nt.assignee_id.clone(),
+            assignee_name: nt.assignee_name.clone(),
+            status_native: nt.status_native.clone(),
+            start_date: nt.start_date.clone(),
+            estimated_hours: nt.estimated_hours,
+            actual_hours: nt.actual_hours,
+            parent_external_id: nt.parent_external_id.clone(),
+            is_parent: nt.is_parent,
+            has_attachments: nt.has_attachments,
+            extra_json: nt.extra_json.clone(),
         };
         tasks::upsert_from_source(pool, &input).await?;
         present.push(nt.external_id.clone());
@@ -223,6 +233,20 @@ mod test_helpers {
             relation: Relation::Assigned,
             source_status: SourceStatus::Open,
             source_updated: None,
+            issue_type: None, category: None, milestone: None, version: None,
+            assignee_id: None, assignee_name: None, status_native: None, start_date: None,
+            estimated_hours: None, actual_hours: None, parent_external_id: None,
+            is_parent: false, has_attachments: false, extra_json: None,
+        }
+    }
+
+    /// Như `fake_task` nhưng có sẵn vài trường giàu để kiểm tra đường ống lưu.
+    pub fn fake_rich_task(source: &str, project_key: &str, ext: &str) -> NormalizedTask {
+        NormalizedTask {
+            issue_type: Some("Bug".into()),
+            status_native: Some("処理中".into()),
+            estimated_hours: Some(8.0),
+            ..fake_task(source, project_key, ext)
         }
     }
 
@@ -352,6 +376,23 @@ mod tests {
                 .collect::<Vec<_>>(),
             vec!["OLD-1"]
         );
+    }
+
+    #[tokio::test]
+    async fn sync_persists_rich_fields() {
+        use super::test_helpers::fake_rich_task;
+        let p = pool("rich_sync").await;
+        let conn = FakeConnector::ok(vec![fake_rich_task("backlog", "PROJ", "PROJ-7")]);
+        sync_source(&p, "backlog", &conn).await.unwrap();
+        let row: (Option<String>, Option<String>, Option<f64>) = sqlx::query_as(
+            "SELECT status_native, issue_type, estimated_hours FROM tasks WHERE external_id='PROJ-7'",
+        )
+        .fetch_one(&p)
+        .await
+        .unwrap();
+        assert_eq!(row.0.as_deref(), Some("処理中"));
+        assert_eq!(row.1.as_deref(), Some("Bug"));
+        assert_eq!(row.2, Some(8.0));
     }
 
     #[tokio::test]

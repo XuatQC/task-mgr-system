@@ -276,6 +276,10 @@ impl BacklogConnector {
                 SourceStatus::Open
             },
             source_updated: v["updated"].as_str().map(|s| s.to_string()),
+            issue_type: None, category: None, milestone: None, version: None,
+            assignee_id: None, assignee_name: None, status_native: None, start_date: None,
+            estimated_hours: None, actual_hours: None, parent_external_id: None,
+            is_parent: false, has_attachments: false, extra_json: None,
         }
     }
 
