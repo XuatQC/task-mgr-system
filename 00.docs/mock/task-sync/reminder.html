@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Mock — Reminder (rule-based)</title>
+<title>Mock — Reminder Dashboard (rule-based)</title>
 <style>
   :root{
     --bg:#f4f5f7;--surface:#fff;--surface-2:#fafbfc;--border:#e3e6ea;--border-strong:#d0d5db;
@@ -15,79 +15,68 @@
   @media(prefers-color-scheme:dark){:root{--bg:#14171c;--surface:#1c2027;--surface-2:#21262e;--border:#2c323b;--border-strong:#3a414c;--text:#e8ebef;--text-2:#a9b2be;--text-3:#7b8493;--brand:#6b93f0;--brand-weak:#23304d;--green:#4ac57e;--green-weak:#1a3527;--amber:#e0a94a;--amber-weak:#3a2f18;--red:#ef6a5c;--red-weak:#3a201d;--purple:#9b82f5;--gray-weak:#262b33;--shadow:0 1px 2px rgba(0,0,0,.3),0 4px 16px rgba(0,0,0,.3);}}
   *{box-sizing:border-box;margin:0;padding:0;}
   body{font-family:var(--font);background:var(--bg);color:var(--text);font-size:14px;line-height:1.5;-webkit-font-smoothing:antialiased;height:100vh;display:flex;flex-direction:column;overflow:hidden;}
-  .mock-tag{position:fixed;top:10px;right:12px;font-size:10.5px;font-weight:700;letter-spacing:.5px;color:var(--amber);background:var(--amber-weak);padding:3px 9px;border-radius:20px;z-index:40;}
-  .app{display:grid;grid-template-columns:232px 1fr;height:100vh;overflow:hidden;}
-  .sidebar{background:var(--surface);border-right:1px solid var(--border);display:flex;flex-direction:column;}
-  .brand{display:flex;align-items:center;gap:10px;padding:16px 18px;border-bottom:1px solid var(--border);}
-  .brand .logo{width:28px;height:28px;border-radius:7px;background:linear-gradient(135deg,var(--brand),var(--purple));display:grid;place-items:center;color:#fff;font-weight:700;font-size:15px;}
-  .brand .name{font-weight:650;font-size:14px;}.brand .sub{font-size:11px;color:var(--text-3);}
-  .nav{padding:10px;display:flex;flex-direction:column;gap:2px;flex:1;}
-  .nav-item{display:flex;align-items:center;gap:10px;padding:9px 12px;border-radius:8px;color:var(--text-2);cursor:pointer;font-size:13.5px;font-weight:500;text-decoration:none;}
-  .nav-item:hover{background:var(--gray-weak);color:var(--text);}
-  .nav-item.active{background:var(--brand-weak);color:var(--brand);font-weight:600;}
-  .nav-item .ic{width:18px;text-align:center;font-size:15px;}
-  .nav-item .badge{margin-left:auto;background:var(--red);color:#fff;font-size:10.5px;font-weight:700;border-radius:20px;padding:1px 6px;}
-  .nav-foot{padding:12px 16px;border-top:1px solid var(--border);font-size:11.5px;color:var(--text-3);}
-  .dot{width:7px;height:7px;border-radius:50%;display:inline-block;}
+  a{text-decoration:none;color:inherit;}
   .gbar{display:flex;align-items:center;gap:4px;background:var(--surface);border-bottom:1px solid var(--border);color:var(--text);padding:0 16px;height:48px;flex-shrink:0;}
   .gbar .glogo{width:26px;height:26px;border-radius:6px;background:linear-gradient(135deg,var(--brand),var(--purple));color:#fff;display:grid;place-items:center;font-weight:700;font-size:14px;margin-right:10px;}
-  .gbar .gl{color:var(--text-2);font-size:13.5px;font-weight:550;padding:8px 11px;border-radius:7px;text-decoration:none;}
+  .gbar .gl{color:var(--text-2);font-size:13.5px;font-weight:550;padding:8px 11px;border-radius:7px;}
   .gbar .gl:hover{background:var(--gray-weak);color:var(--text);}
   .gbar .gl.on{background:var(--brand-weak);color:var(--brand);font-weight:650;}
-  .gbar .gsearch{margin-left:auto;background:var(--surface-2);border:1px solid var(--border-strong);border-radius:20px;padding:7px 14px;color:var(--text);font-size:12.5px;width:220px;}
+  .gbar .gsearch{margin-left:auto;background:var(--surface-2);border:1px solid var(--border-strong);border-radius:20px;padding:7px 14px;color:var(--text);font-size:12.5px;width:200px;}
   .gbar .gsearch::placeholder{color:var(--text-3);}
-  .gbar .gicon{width:34px;height:34px;border-radius:8px;display:grid;place-items:center;font-size:16px;color:var(--text-2);cursor:pointer;position:relative;margin-left:6px;text-decoration:none;}
+  .gbar .gicon{width:34px;height:34px;border-radius:8px;display:grid;place-items:center;font-size:16px;color:var(--text-2);cursor:pointer;position:relative;margin-left:6px;}
   .gbar .gicon:hover{background:var(--gray-weak);color:var(--text);}
-  .gbar .gicon.on{background:var(--brand-weak);color:var(--brand);}
   .gbar .gicon .dot-badge{position:absolute;top:4px;right:4px;min-width:15px;height:15px;padding:0 3px;border-radius:20px;background:var(--red);color:#fff;font-size:9.5px;font-weight:700;display:grid;place-items:center;border:1.5px solid var(--surface);}
   .gbar .gspace{display:flex;align-items:center;gap:7px;margin-left:10px;font-size:12.5px;font-weight:600;color:var(--text-2);}
   .gbar .gav{width:28px;height:28px;border-radius:50%;background:var(--purple);color:#fff;display:grid;place-items:center;font-size:11px;font-weight:700;margin-left:10px;}
+
   .main{display:flex;flex-direction:column;overflow:hidden;flex:1;}
-  .topbar{display:flex;align-items:center;gap:14px;padding:16px 24px;border-bottom:1px solid var(--border);background:var(--surface);}
+  .topbar{display:flex;align-items:center;gap:14px;padding:15px 24px;border-bottom:1px solid var(--border);background:var(--surface);}
   .topbar h1{font-size:17px;font-weight:650;}.topbar .meta{font-size:12px;color:var(--text-3);}
   .spacer{flex:1;}
-  .btn{display:inline-flex;align-items:center;gap:7px;border:1px solid var(--border-strong);background:var(--surface);color:var(--text);padding:8px 13px;border-radius:8px;font-size:13px;font-weight:550;cursor:pointer;font-family:inherit;text-decoration:none;}
+  .btn{display:inline-flex;align-items:center;gap:7px;border:1px solid var(--border-strong);background:var(--surface);color:var(--text);padding:8px 13px;border-radius:8px;font-size:13px;font-weight:550;cursor:pointer;font-family:inherit;}
   .btn:hover{background:var(--surface-2);}.btn.primary{background:var(--brand);border-color:var(--brand);color:#fff;}
-  .content{padding:20px 24px 40px;overflow-y:auto;display:grid;grid-template-columns:1fr 360px;gap:22px;align-items:start;}
+
+  /* sub-nav tabs */
+  .subnav{display:flex;gap:2px;padding:0 24px;background:var(--surface);border-bottom:1px solid var(--border);}
+  .subnav a{padding:11px 14px;font-size:13px;font-weight:600;color:var(--text-2);border-bottom:2px solid transparent;margin-bottom:-1px;}
+  .subnav a:hover{color:var(--text);}
+  .subnav a.on{color:var(--brand);border-bottom-color:var(--brand);}
+
+  .content{padding:20px 24px 40px;overflow-y:auto;display:grid;grid-template-columns:1fr 340px;gap:22px;align-items:start;}
+
+  /* KPI dashboard tiles */
+  .kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:18px;}
+  .kpi{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);box-shadow:var(--shadow);padding:15px 16px;cursor:pointer;transition:.12s;}
+  .kpi:hover{border-color:var(--brand);transform:translateY(-2px);}
+  .kpi .kt{display:flex;align-items:center;gap:8px;font-size:12px;font-weight:600;color:var(--text-2);}
+  .kpi .kic{width:26px;height:26px;border-radius:7px;display:grid;place-items:center;font-size:14px;}
+  .kpi .kic.near{background:var(--amber-weak);color:var(--amber);}.kpi .kic.over{background:var(--red-weak);color:var(--red);}
+  .kpi .kic.noup{background:var(--brand-weak);color:var(--brand);}.kpi .kic.wait{background:var(--gray-weak);color:var(--text-3);}
+  .kpi .kn{font-size:30px;font-weight:750;letter-spacing:-1px;margin-top:8px;}
+  .kpi .kf{font-size:11px;color:var(--text-3);margin-top:2px;}
 
   .card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);box-shadow:var(--shadow);margin-bottom:18px;}
   .card-h{display:flex;align-items:center;gap:9px;padding:14px 16px;border-bottom:1px solid var(--border);font-size:13.5px;font-weight:650;}
   .card-h .tag{margin-left:auto;font-size:11px;font-weight:600;color:var(--text-3);}
+  .card-h a.more{margin-left:auto;font-size:12px;font-weight:600;color:var(--brand);}
 
-  /* Rules */
-  .rule{display:flex;align-items:flex-start;gap:13px;padding:15px 16px;border-bottom:1px solid var(--border);}
-  .rule:last-child{border-bottom:none;}
-  .r-ic{width:38px;height:38px;border-radius:9px;display:grid;place-items:center;font-size:18px;flex-shrink:0;}
-  .r-ic.near{background:var(--amber-weak);color:var(--amber);}.r-ic.over{background:var(--red-weak);color:var(--red);}.r-ic.noup{background:var(--brand-weak);color:var(--brand);}.r-ic.wait{background:var(--gray-weak);color:var(--text-3);}
-  .r-main{flex:1;}
-  .r-name{font-weight:650;font-size:14px;} .r-desc{font-size:12px;color:var(--text-3);margin-top:2px;}
-  .r-cfg{display:flex;gap:16px;margin-top:9px;font-size:12px;}
-  .r-cfg .c{color:var(--text-2);} .r-cfg .c b{color:var(--text);}
-  .r-cfg .c .val{background:var(--surface-2);border:1px solid var(--border);border-radius:6px;padding:2px 8px;font-weight:600;margin-left:4px;}
-  .switch{width:42px;height:24px;border-radius:20px;background:var(--brand);position:relative;cursor:pointer;flex-shrink:0;margin-top:3px;}
-  .switch::after{content:"";position:absolute;width:19px;height:19px;border-radius:50%;background:#fff;top:2.5px;right:2.5px;transition:.15s;}
-  .switch.off{background:var(--border-strong);}.switch.off::after{right:auto;left:2.5px;}
-  .rule.disabled{opacity:.6;}
-
-  /* Candidates */
   .cand{display:flex;align-items:center;gap:12px;padding:12px 16px;border-bottom:1px solid var(--border);}
   .cand:last-child{border-bottom:none;}
   .sq{width:22px;height:22px;border-radius:6px;display:grid;place-items:center;font-size:11px;font-weight:700;flex-shrink:0;}
   .sq.backlog{background:#e8f4ff;color:#1b8ae0;}.sq.github{background:#1a1f27;color:#fff;}
   @media(prefers-color-scheme:dark){.sq.backlog{background:#173049;}.sq.github{background:#0d1117;border:1px solid var(--border);}}
   .cand .ct{flex:1;font-size:13px;font-weight:550;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+  .cand .who{font-size:11.5px;color:var(--text-3);flex-shrink:0;}
   .pill{font-size:10.5px;font-weight:700;padding:3px 8px;border-radius:20px;flex-shrink:0;text-transform:uppercase;letter-spacing:.3px;}
-  .pill.near{background:var(--amber-weak);color:var(--amber);}.pill.over{background:var(--red-weak);color:var(--red);}.pill.noup{background:var(--brand-weak);color:var(--brand);}
-  .cand .when{font-size:11.5px;color:var(--text-3);flex-shrink:0;}
+  .pill.near{background:var(--amber-weak);color:var(--amber);}.pill.over{background:var(--red-weak);color:var(--red);}.pill.noup{background:var(--brand-weak);color:var(--brand);}.pill.wait{background:var(--gray-weak);color:var(--text-3);}
+  .cand .when{font-size:11.5px;color:var(--text-3);flex-shrink:0;width:66px;text-align:right;}
 
-  /* history */
-  .hist{padding:12px 16px;border-bottom:1px solid var(--border);display:flex;gap:11px;align-items:center;}
+  .hist{padding:11px 16px;border-bottom:1px solid var(--border);display:flex;gap:11px;align-items:center;}
   .hist:last-child{border-bottom:none;}
   .ch{width:26px;height:26px;border-radius:7px;background:var(--green-weak);color:var(--green);display:grid;place-items:center;flex-shrink:0;font-size:13px;}
-  .ch.skip{background:var(--gray-weak);color:var(--text-3);}
+  .ch.skip{background:var(--gray-weak);color:var(--text-3);}.ch.fail{background:var(--red-weak);color:var(--red);}
   .hist .hm{flex:1;font-size:12.5px;} .hist .hm .s{color:var(--text-3);font-size:11px;}
 
-  /* side */
   .side-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);box-shadow:var(--shadow);margin-bottom:16px;}
   .side-h{padding:12px 15px;border-bottom:1px solid var(--border);font-size:12px;font-weight:650;text-transform:uppercase;letter-spacing:.4px;color:var(--text-3);}
   .side-b{padding:8px 15px 14px;}
@@ -99,13 +88,17 @@
   .ch-logo{width:26px;height:26px;border-radius:6px;display:grid;place-items:center;font-size:13px;flex-shrink:0;}
   .ch-logo.slack{background:#4a154b;color:#fff;}.ch-logo.os{background:var(--gray-weak);}
   .ch-ch .on{margin-left:auto;font-size:11px;font-weight:600;color:var(--green);}
+  .mock-tag{position:fixed;top:9px;right:12px;font-size:10px;font-weight:700;letter-spacing:.5px;color:var(--amber);background:var(--amber-weak);padding:3px 9px;border-radius:20px;z-index:40;}
+  @media(max-width:1000px){.content{grid-template-columns:1fr;}.kpis{grid-template-columns:repeat(2,1fr);}}
 </style>
 </head>
 <body>
+<div class="mock-tag">MOCK</div>
 <div class="gbar">
   <div class="glogo">T</div>
   <a class="gl" href="dashboard.html">Dashboard</a>
   <a class="gl on" href="reminder.html">Reminders</a>
+  <a class="gl" href="performance.html">Performance</a>
   <a class="gl" href="translation.html">Translation</a>
   <a class="gl" href="index.html">Connectors</a>
   <input class="gsearch" placeholder="🔍 Tìm trong Space…">
@@ -116,107 +109,98 @@
 </div>
 
 <main class="main">
-    <header class="topbar">
-      <div><h1>Reminder</h1><div class="meta">Rule-based (Phase 1) · loại trừ terminal status, cuối tuần & holiday</div></div>
-      <div class="spacer"></div>
-      <button class="btn"><span>▶</span> Chạy quét ngay</button>
-    </header>
-    <div class="content">
-      <!-- LEFT -->
-      <div>
-        <!-- Rules -->
-        <div class="card">
-          <div class="card-h">⚙ Rule cấu hình <span class="tag">3 rule · Phase 1</span></div>
-          <div class="rule">
-            <div class="r-ic near">⏳</div>
-            <div class="r-main">
-              <div class="r-name">Near Deadline</div>
-              <div class="r-desc">Nhắc trước khi task đến hạn (theo business-day)</div>
-              <div class="r-cfg"><span class="c">Ngưỡng<span class="val">24 giờ làm việc</span></span><span class="c">Phạm vi<span class="val">Tất cả project</span></span></div>
-            </div>
-            <div class="switch" onclick="this.classList.toggle('off');this.closest('.rule').classList.toggle('disabled')"></div>
-          </div>
-          <div class="rule">
-            <div class="r-ic over">🔴</div>
-            <div class="r-main">
-              <div class="r-name">Overdue</div>
-              <div class="r-desc">Nhắc khi task đã quá hạn và chưa đóng</div>
-              <div class="r-cfg"><span class="c">Lặp lại<span class="val">mỗi 1 ngày</span></span><span class="c">Phạm vi<span class="val">Tất cả project</span></span></div>
-            </div>
-            <div class="switch" onclick="this.classList.toggle('off');this.closest('.rule').classList.toggle('disabled')"></div>
-          </div>
-          <div class="rule">
-            <div class="r-ic noup">💤</div>
-            <div class="r-main">
-              <div class="r-name">No Update</div>
-              <div class="r-desc">Nhắc khi task không có cập nhật trong X ngày</div>
-              <div class="r-cfg"><span class="c">Ngưỡng<span class="val">3 ngày làm việc</span></span><span class="c">Phạm vi<span class="val">PROJ_A, PROJ_B</span></span></div>
-            </div>
-            <div class="switch" onclick="this.classList.toggle('off');this.closest('.rule').classList.toggle('disabled')"></div>
-          </div>
-          <div class="rule disabled">
-            <div class="r-ic wait">💬</div>
-            <div class="r-main">
-              <div class="r-name">Waiting Reply <span style="font-size:10.5px;font-weight:600;color:var(--text-3);background:var(--gray-weak);padding:2px 7px;border-radius:20px;margin-left:4px">Phase 2</span></div>
-              <div class="r-desc">Cần comment first-class + Role → hoãn tới Phase 2</div>
-            </div>
-            <div class="switch off" style="pointer-events:none"></div>
-          </div>
-        </div>
+  <header class="topbar">
+    <div><h1>Reminder</h1><div class="meta">Rule-based (Phase 1) · Scheduler + Rule Engine + History + Slack · loại trừ terminal status, cuối tuần &amp; holiday</div></div>
+    <div class="spacer"></div>
+    <button class="btn"><span>▶</span> Chạy quét ngay</button>
+    <a class="btn primary" href="reminder-rules.html"><span>⚙</span> Cấu hình Rule</a>
+  </header>
 
-        <!-- Candidates -->
-        <div class="card">
-          <div class="card-h">📋 Candidate lần quét gần nhất <span class="tag">09:45 · 5 candidate</span></div>
-          <div class="cand"><span class="sq github">G</span><span class="ct">Login screen crashes when refresh token expires</span><span class="pill over">Overdue</span><span class="when">quá 1 ngày</span></div>
-          <div class="cand"><span class="sq backlog">B</span><span class="ct">Crash khi mở app offline lần đầu</span><span class="pill over">Overdue</span><span class="when">quá 2 ngày</span></div>
-          <div class="cand"><span class="sq github">G</span><span class="ct">Add rate-limit backoff for GitHub connector</span><span class="pill near">Near</span><span class="when">còn 7h</span></div>
-          <div class="cand"><span class="sq github">G</span><span class="ct">Update onboarding copy for VI locale</span><span class="pill near">Near</span><span class="when">còn 5h</span></div>
-          <div class="cand"><span class="sq backlog">B</span><span class="ct">Cập nhật màn hình danh sách đơn hàng</span><span class="pill noup">No Update</span><span class="when">4 ngày</span></div>
-        </div>
+  <nav class="subnav">
+    <a class="on" href="reminder.html">Dashboard</a>
+    <a href="reminder-warnings.html">Task Warning</a>
+    <a href="reminder-rules.html">Rule Setting</a>
+    <a href="reminder-history.html">History</a>
+  </nav>
 
-        <!-- History -->
-        <div class="card">
-          <div class="card-h">🕓 Lịch sử gửi <span class="tag">anti-spam đang bật</span></div>
-          <div class="hist"><div class="ch">✓</div><div class="hm">Gửi Overdue → <b>#318</b> tới Slack #proj-a-alerts<div class="s">09:45 · dedup_key=318|overdue|2026-07-15</div></div></div>
-          <div class="hist"><div class="ch">✓</div><div class="hm">Gửi Near Deadline → <b>#324</b> (OS notification)<div class="s">09:45 · còn 7h đến hạn</div></div></div>
-          <div class="hist"><div class="ch skip">⊘</div><div class="hm">Bỏ qua <b>MOB-42</b> — đã nhắc hôm nay (anti-spam)<div class="s">09:45 · trùng dedup_key trong cửa sổ 24h</div></div></div>
-          <div class="hist"><div class="ch skip">⊘</div><div class="hm">Bỏ qua <b>TOOL-12</b> — status = Done (terminal)<div class="s">09:45 · rule loại trừ terminal status</div></div></div>
+  <div class="content">
+    <!-- LEFT -->
+    <div>
+      <!-- KPI tiles = Reminder Dashboard (doc §2) -->
+      <div class="kpis">
+        <a class="kpi" href="reminder-warnings.html?g=near">
+          <div class="kt"><span class="kic near">⏳</span> Near Deadline</div>
+          <div class="kn">5</div><div class="kf">gần đến hạn (24h làm việc)</div>
+        </a>
+        <a class="kpi" href="reminder-warnings.html?g=over">
+          <div class="kt"><span class="kic over">🔴</span> Overdue</div>
+          <div class="kn">3</div><div class="kf">quá hạn &amp; chưa đóng</div>
+        </a>
+        <a class="kpi" href="reminder-warnings.html?g=noup">
+          <div class="kt"><span class="kic noup">💤</span> No Update</div>
+          <div class="kn">8</div><div class="kf">≥ 3 ngày không cập nhật</div>
+        </a>
+        <a class="kpi" href="reminder-warnings.html?g=wait">
+          <div class="kt"><span class="kic wait">💬</span> Waiting Reply</div>
+          <div class="kn">4</div><div class="kf">Phase 2 · chờ bật rule</div>
+        </a>
+      </div>
+
+      <!-- Candidate list -->
+      <div class="card">
+        <div class="card-h">📋 Candidate lần quét gần nhất <span class="tag">09:45 · 5 candidate</span></div>
+        <div class="cand"><span class="sq github">G</span><span class="ct">Login screen crashes when refresh token expires</span><span class="who">Nguyen V. A</span><span class="pill over">Overdue</span><span class="when">quá 1 ngày</span></div>
+        <div class="cand"><span class="sq backlog">B</span><span class="ct">Crash khi mở app offline lần đầu</span><span class="who">Tran T. B</span><span class="pill over">Overdue</span><span class="when">quá 2 ngày</span></div>
+        <div class="cand"><span class="sq github">G</span><span class="ct">Add rate-limit backoff for GitHub connector</span><span class="who">Le C</span><span class="pill near">Near</span><span class="when">còn 7h</span></div>
+        <div class="cand"><span class="sq github">G</span><span class="ct">Update onboarding copy for VI locale</span><span class="who">Pham D</span><span class="pill near">Near</span><span class="when">còn 5h</span></div>
+        <div class="cand"><span class="sq backlog">B</span><span class="ct">Cập nhật màn hình danh sách đơn hàng</span><span class="who">Tran T. B</span><span class="pill noup">No Update</span><span class="when">4 ngày</span></div>
+      </div>
+
+      <!-- Recent history preview -->
+      <div class="card">
+        <div class="card-h">🕓 Lịch sử gửi gần đây <a class="more" href="reminder-history.html">Xem tất cả →</a></div>
+        <div class="hist"><div class="ch">✓</div><div class="hm">Gửi Overdue → <b>#318</b> tới Slack #proj-a-alerts<div class="s">09:45 · dedup_key=318|overdue|2026-07-16</div></div></div>
+        <div class="hist"><div class="ch">✓</div><div class="hm">Gửi Near Deadline → <b>#324</b> (OS notification)<div class="s">09:45 · còn 7h đến hạn</div></div></div>
+        <div class="hist"><div class="ch skip">⊘</div><div class="hm">Bỏ qua <b>MOB-42</b> — đã nhắc hôm nay (anti-spam)<div class="s">09:45 · trùng dedup_key trong cửa sổ 24h</div></div></div>
+        <div class="hist"><div class="ch fail">↻</div><div class="hm">Retry Overdue → <b>#291</b> — Slack 429, đợi backoff<div class="s">09:45 · retry 1/3 · sau 60s</div></div></div>
+      </div>
+    </div>
+
+    <!-- RIGHT -->
+    <div>
+      <div class="side-card">
+        <div class="side-h">⏰ Scheduler</div>
+        <div class="side-b">
+          <div class="mr"><span class="k">Chu kỳ quét</span><span class="v">15 phút</span></div>
+          <div class="mr"><span class="k">Giờ cố định</span><span class="v">08:30 · 13:30 · 16:30</span></div>
+          <div class="mr"><span class="k">Quét gần nhất</span><span class="v">09:45 (2' trước)</span></div>
+          <div class="mr"><span class="k">Quét kế tiếp</span><span class="v">10:00</span></div>
+          <div class="mr"><span class="k">Single-fire guard</span><span class="v" style="color:var(--green)">OK</span></div>
+          <div class="mr"><span class="k">Working calendar</span><span class="v">JP + VN</span></div>
         </div>
       </div>
 
-      <!-- RIGHT -->
-      <div>
-        <div class="side-card">
-          <div class="side-h">📡 Kênh gửi</div>
-          <div class="side-b" style="padding-bottom:6px">
-            <div class="ch-ch"><div class="ch-logo os">🖥</div><div><div style="font-weight:600">OS Notification</div><div style="font-size:11px;color:var(--text-3)">Toast desktop native</div></div><span class="on">Bật</span></div>
-            <div class="ch-ch"><div class="ch-logo slack">#</div><div><div style="font-weight:600">Slack Webhook</div><div style="font-size:11px;color:var(--text-3)">#proj-a-alerts (outbound)</div></div><span class="on">Bật</span></div>
-          </div>
-          <div class="note"><span class="i">⚠</span><span>Reminder chỉ chạy khi app đang mở/chạy nền (tray + autostart). Lúc khởi động, app <b>catch-up scan</b> khoảng thời gian đã lỡ.</span></div>
+      <div class="side-card">
+        <div class="side-h">📡 Kênh gửi</div>
+        <div class="side-b" style="padding-bottom:6px">
+          <div class="ch-ch"><div class="ch-logo os">🖥</div><div><div style="font-weight:600">OS Notification</div><div style="font-size:11px;color:var(--text-3)">Toast desktop native</div></div><span class="on">Bật</span></div>
+          <div class="ch-ch"><div class="ch-logo slack">#</div><div><div style="font-weight:600">Slack Webhook</div><div style="font-size:11px;color:var(--text-3)">#proj-a-alerts (outbound)</div></div><span class="on">Bật</span></div>
         </div>
+        <div class="note"><span class="i">⚠</span><span>Slack chỉ là <b>kênh gửi</b>. Logic nghiệp vụ không gắn chặt vào Slack để mở rộng Teams / Email / Discord về sau.</span></div>
+      </div>
 
-        <div class="side-card">
-          <div class="side-h">⏰ Scheduler</div>
-          <div class="side-b">
-            <div class="mr"><span class="k">Chu kỳ quét</span><span class="v">15 phút</span></div>
-            <div class="mr"><span class="k">Quét gần nhất</span><span class="v">09:45 (2' trước)</span></div>
-            <div class="mr"><span class="k">Quét kế tiếp</span><span class="v">10:00</span></div>
-            <div class="mr"><span class="k">Single-fire guard</span><span class="v" style="color:var(--green)">OK</span></div>
-            <div class="mr"><span class="k">Working calendar</span><span class="v">JP + VN</span></div>
-          </div>
-        </div>
-
-        <div class="side-card">
-          <div class="side-h">📊 Hôm nay</div>
-          <div class="side-b">
-            <div class="mr"><span class="k">Đã gửi</span><span class="v">7</span></div>
-            <div class="mr"><span class="k">Bỏ qua (anti-spam)</span><span class="v">12</span></div>
-            <div class="mr"><span class="k">Bỏ qua (terminal)</span><span class="v">5</span></div>
-            <div class="mr"><span class="k">Lỗi gửi</span><span class="v" style="color:var(--green)">0</span></div>
-          </div>
+      <div class="side-card">
+        <div class="side-h">📊 Hôm nay</div>
+        <div class="side-b">
+          <div class="mr"><span class="k">Đã gửi</span><span class="v">7</span></div>
+          <div class="mr"><span class="k">Bỏ qua (anti-spam)</span><span class="v">12</span></div>
+          <div class="mr"><span class="k">Bỏ qua (terminal)</span><span class="v">5</span></div>
+          <div class="mr"><span class="k">Retry đang chờ</span><span class="v" style="color:var(--amber)">1</span></div>
+          <div class="mr"><span class="k">Lỗi gửi (đã hết retry)</span><span class="v" style="color:var(--green)">0</span></div>
         </div>
       </div>
     </div>
-  </main>
+  </div>
+</main>
 </body>
 </html>

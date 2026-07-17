@@ -134,6 +134,7 @@
   <div class="glogo">T</div>
   <a class="gl on" href="dashboard.html">Dashboard</a>
   <a class="gl" href="reminder.html">Reminders</a>
+  <a class="gl" href="performance.html">Performance</a>
   <a class="gl" href="translation.html">Translation</a>
   <a class="gl" href="index.html">Connectors</a>
   <input class="gsearch" placeholder="🔍 Tìm trong Space…">
@@ -163,7 +164,8 @@
   <nav class="pmenu">
     <div class="pm-add" onclick="alert('Add Task (mock)')"><span>＋</span> Add Task</div>
     <div class="pm-item active" data-p="home" onclick="sw(this)"><span class="ic">🏠</span> Home</div>
-    <div class="pm-item" data-p="tasks" onclick="sw(this)"><span class="ic">📋</span> Tasks <span class="c">45</span></div>
+    <a class="pm-item" href="task-list.html"><span class="ic">📋</span> Tasks <span class="c">45</span></a>
+    <a class="pm-item" href="board.html"><span class="ic">📊</span> Board</a>
     <div class="pm-div"></div>
     <div class="pm-item" data-p="reminders" onclick="sw(this)"><span class="ic">⏰</span> Reminders</div>
     <div class="pm-item" data-p="translation" onclick="sw(this)"><span class="ic">🌐</span> Translation</div>
@@ -190,25 +192,6 @@
         <div class="fi"><div class="fav" style="background:#c47f16">LC</div><div class="fmain"><div class="fl1"><b>Le C</b> <span class="ev assign">assign</span> gán #328 cho Tran T. B</div><a class="flink" href="task-detail.html"><span class="sq github">G</span> #328 Optimize search query performance</a></div><div class="fwhen">18:03</div></div>
         <div class="fi"><div class="fav" style="background:#1f9d55">TB</div><div class="fmain"><div class="fl1"><b>Tran T. B</b> <span class="ev comment">comment</span> thêm bình luận</div><a class="flink" href="task-detail.html"><span class="sq github">G</span> #301 Refactor sync worker để hỗ trợ backfill</a></div><div class="fwhen">16:22</div></div>
         <div class="fi"><div class="fav">NA</div><div class="fmain"><div class="fl1"><b>Nguyen V. A</b> <span class="ev created">created</span> đặt due date 2026-07-16</div><a class="flink" href="task-detail.html"><span class="sq github">G</span> #318 Login screen crashes...</a></div><div class="fwhen">15:58</div></div>
-      </div>
-    </section>
-
-    <!-- TASKS -->
-    <section class="pane" data-pane="tasks">
-      <div class="main-h"><h2>Tasks</h2></div>
-      <div class="filters">
-        <span class="lbl">Status:</span>
-        <span class="chip on" onclick="tog(this)">Đang mở</span><span class="chip" onclick="tog(this)">Đã đóng</span><span class="chip" onclick="tog(this)">Tất cả</span>
-        <input class="search" placeholder="🔍 Tìm task…">
-      </div>
-      <div class="list">
-        <div class="lh">45 task đang mở</div>
-        <a class="ti" href="task-detail.html"><span class="sqs github">G</span><span class="tt">Login screen crashes when refresh token expires mid-session</span><span class="st prog">In Progress</span><span class="due over">quá 1 ngày</span><span class="tid">#318</span><span class="av">NA</span></a>
-        <a class="ti" href="task-detail.html"><span class="sqs github">G</span><span class="tt">Add rate-limit backoff for GitHub connector</span><span class="st open">Open</span><span class="due soon">hôm nay 17:00</span><span class="tid">#324</span><span class="av">NA</span></a>
-        <a class="ti" href="task-detail.html"><span class="sqs github">G</span><span class="tt">Improve error handling in normalize worker</span><span class="st review">Review</span><span class="due mut">18/07</span><span class="tid">#331</span><span class="av">TB</span></a>
-        <a class="ti" href="task-detail.html"><span class="sqs github">G</span><span class="tt">Optimize search query performance</span><span class="st open">Open</span><span class="due mut">21/07</span><span class="tid">#328</span><span class="av">TB</span></a>
-        <a class="ti" href="task-detail.html"><span class="sqs github">G</span><span class="tt">Refactor sync worker để hỗ trợ backfill</span><span class="st prog">In Progress</span><span class="due over">quá 3 ngày</span><span class="tid">#301</span><span class="av">LC</span></a>
-        <a class="ti" href="task-detail.html"><span class="sqs github">G</span><span class="tt">Document connector configuration</span><span class="st open">Open</span><span class="due mut">25/07</span><span class="tid">#335</span><span class="av">NA</span></a>
       </div>
     </section>
 

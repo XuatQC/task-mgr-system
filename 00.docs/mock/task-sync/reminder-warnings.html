@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Mock — Task List Warning</title>
+<style>
+  :root{
+    --bg:#f4f5f7;--surface:#fff;--surface-2:#fafbfc;--border:#e3e6ea;--border-strong:#d0d5db;
+    --text:#1a1f27;--text-2:#5b6472;--text-3:#8a93a2;--brand:#3b6fe0;--brand-weak:#e9f0ff;
+    --green:#1f9d55;--green-weak:#e6f6ec;--amber:#c47f16;--amber-weak:#fdf3e0;--red:#d0392b;--red-weak:#fceceb;
+    --purple:#7a5bf0;--gray-weak:#eef0f3;--radius:10px;--shadow:0 1px 2px rgba(20,30,50,.06),0 4px 16px rgba(20,30,50,.06);
+    --font:-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;--mono:ui-monospace,Menlo,Consolas,monospace;
+  }
+  @media(prefers-color-scheme:dark){:root{--bg:#14171c;--surface:#1c2027;--surface-2:#21262e;--border:#2c323b;--border-strong:#3a414c;--text:#e8ebef;--text-2:#a9b2be;--text-3:#7b8493;--brand:#6b93f0;--brand-weak:#23304d;--green:#4ac57e;--green-weak:#1a3527;--amber:#e0a94a;--amber-weak:#3a2f18;--red:#ef6a5c;--red-weak:#3a201d;--purple:#9b82f5;--gray-weak:#262b33;--shadow:0 1px 2px rgba(0,0,0,.3),0 4px 16px rgba(0,0,0,.3);}}
+  *{box-sizing:border-box;margin:0;padding:0;}
+  body{font-family:var(--font);background:var(--bg);color:var(--text);font-size:14px;line-height:1.5;-webkit-font-smoothing:antialiased;height:100vh;display:flex;flex-direction:column;overflow:hidden;}
+  a{text-decoration:none;color:inherit;}
+  .gbar{display:flex;align-items:center;gap:4px;background:var(--surface);border-bottom:1px solid var(--border);color:var(--text);padding:0 16px;height:48px;flex-shrink:0;}
+  .gbar .glogo{width:26px;height:26px;border-radius:6px;background:linear-gradient(135deg,var(--brand),var(--purple));color:#fff;display:grid;place-items:center;font-weight:700;font-size:14px;margin-right:10px;}
+  .gbar .gl{color:var(--text-2);font-size:13.5px;font-weight:550;padding:8px 11px;border-radius:7px;}
+  .gbar .gl:hover{background:var(--gray-weak);color:var(--text);}
+  .gbar .gl.on{background:var(--brand-weak);color:var(--brand);font-weight:650;}
+  .gbar .gsearch{margin-left:auto;background:var(--surface-2);border:1px solid var(--border-strong);border-radius:20px;padding:7px 14px;color:var(--text);font-size:12.5px;width:200px;}
+  .gbar .gsearch::placeholder{color:var(--text-3);}
+  .gbar .gicon{width:34px;height:34px;border-radius:8px;display:grid;place-items:center;font-size:16px;color:var(--text-2);cursor:pointer;position:relative;margin-left:6px;}
+  .gbar .gicon:hover{background:var(--gray-weak);color:var(--text);}
+  .gbar .gicon .dot-badge{position:absolute;top:4px;right:4px;min-width:15px;height:15px;padding:0 3px;border-radius:20px;background:var(--red);color:#fff;font-size:9.5px;font-weight:700;display:grid;place-items:center;border:1.5px solid var(--surface);}
+  .gbar .gspace{display:flex;align-items:center;gap:7px;margin-left:10px;font-size:12.5px;font-weight:600;color:var(--text-2);}
+  .gbar .gav{width:28px;height:28px;border-radius:50%;background:var(--purple);color:#fff;display:grid;place-items:center;font-size:11px;font-weight:700;margin-left:10px;}
+
+  .main{display:flex;flex-direction:column;overflow:hidden;flex:1;}
+  .topbar{display:flex;align-items:center;gap:14px;padding:15px 24px;border-bottom:1px solid var(--border);background:var(--surface);}
+  .topbar h1{font-size:17px;font-weight:650;}.topbar .meta{font-size:12px;color:var(--text-3);}
+  .crumb{font-size:12px;color:var(--text-3);}.crumb a{color:var(--brand);font-weight:600;}
+  .spacer{flex:1;}
+  .subnav{display:flex;gap:2px;padding:0 24px;background:var(--surface);border-bottom:1px solid var(--border);}
+  .subnav a{padding:11px 14px;font-size:13px;font-weight:600;color:var(--text-2);border-bottom:2px solid transparent;margin-bottom:-1px;}
+  .subnav a:hover{color:var(--text);}.subnav a.on{color:var(--brand);border-bottom-color:var(--brand);}
+
+  .content{padding:20px 24px 40px;overflow-y:auto;max-width:1000px;}
+
+  .grpbar{display:flex;align-items:center;gap:8px;margin-bottom:16px;flex-wrap:wrap;}
+  .gchip{display:inline-flex;align-items:center;gap:7px;background:var(--surface);border:1px solid var(--border-strong);border-radius:20px;padding:6px 13px;font-size:12.5px;font-weight:600;color:var(--text-2);cursor:pointer;}
+  .gchip .c{font-weight:750;}
+  .gchip.on{border-width:1.5px;}
+  .gchip.near.on{background:var(--amber-weak);border-color:var(--amber);color:var(--amber);}
+  .gchip.over.on{background:var(--red-weak);border-color:var(--red);color:var(--red);}
+  .gchip.noup.on{background:var(--brand-weak);border-color:var(--brand);color:var(--brand);}
+  .gchip.wait.on{background:var(--gray-weak);border-color:var(--border-strong);color:var(--text-2);}
+
+  .pgroup{margin-bottom:22px;}
+  .pghead{display:flex;align-items:center;gap:10px;margin-bottom:10px;}
+  .pico{width:24px;height:24px;border-radius:6px;background:linear-gradient(135deg,#3b6fe0,#7a5bf0);color:#fff;display:grid;place-items:center;font-weight:700;font-size:11px;}
+  .pgname{font-size:14px;font-weight:700;} .pgcount{font-size:11.5px;color:var(--text-3);}
+
+  .wcard{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);box-shadow:var(--shadow);overflow:hidden;}
+  .wrow{display:flex;align-items:center;gap:13px;padding:13px 16px;border-bottom:1px solid var(--border);border-left:3px solid transparent;}
+  .wrow:last-child{border-bottom:none;}
+  .wrow.near{border-left-color:var(--amber);}.wrow.over{border-left-color:var(--red);}.wrow.noup{border-left-color:var(--brand);}.wrow.wait{border-left-color:var(--text-3);}
+  .wic{width:34px;height:34px;border-radius:9px;display:grid;place-items:center;font-size:16px;flex-shrink:0;}
+  .wic.near{background:var(--amber-weak);color:var(--amber);}.wic.over{background:var(--red-weak);color:var(--red);}.wic.noup{background:var(--brand-weak);color:var(--brand);}.wic.wait{background:var(--gray-weak);color:var(--text-3);}
+  .wmain{flex:1;min-width:0;}
+  .wtitle{display:flex;align-items:center;gap:8px;font-size:13.5px;font-weight:600;}
+  .wtitle b{font-weight:700;} .wtitle .tt{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+  .sq{width:18px;height:18px;border-radius:5px;display:grid;place-items:center;font-size:9px;font-weight:700;flex-shrink:0;}
+  .sq.backlog{background:#e8f4ff;color:#1b8ae0;}.sq.github{background:#1a1f27;color:#fff;}
+  @media(prefers-color-scheme:dark){.sq.backlog{background:#173049;}.sq.github{background:#0d1117;border:1px solid var(--border);}}
+  .wsub{font-size:12px;margin-top:3px;font-weight:600;}
+  .wsub.near{color:var(--amber);}.wsub.over{color:var(--red);}.wsub.noup{color:var(--brand);}.wsub.wait{color:var(--text-3);}
+  .wsub .who{color:var(--text-3);font-weight:400;margin-left:6px;}
+  .wact{display:flex;gap:7px;flex-shrink:0;}
+  .abtn{border:1px solid var(--border-strong);background:var(--surface);color:var(--text-2);padding:6px 11px;border-radius:7px;font-size:12px;font-weight:550;cursor:pointer;font-family:inherit;}
+  .abtn:hover{background:var(--surface-2);color:var(--text);}
+  .abtn.p{background:var(--brand);border-color:var(--brand);color:#fff;}
+  .banner{display:flex;gap:9px;font-size:12px;color:var(--text-2);background:var(--brand-weak);border:1px solid var(--border);border-radius:var(--radius);padding:12px 14px;margin-bottom:18px;}
+  .banner .i{color:var(--brand);font-weight:700;}
+  .mock-tag{position:fixed;top:9px;right:12px;font-size:10px;font-weight:700;letter-spacing:.5px;color:var(--amber);background:var(--amber-weak);padding:3px 9px;border-radius:20px;z-index:40;}
+</style>
+</head>
+<body>
+<div class="mock-tag">MOCK</div>
+<div class="gbar">
+  <div class="glogo">T</div>
+  <a class="gl" href="dashboard.html">Dashboard</a>
+  <a class="gl on" href="reminder.html">Reminders</a>
+  <a class="gl" href="performance.html">Performance</a>
+  <a class="gl" href="translation.html">Translation</a>
+  <a class="gl" href="index.html">Connectors</a>
+  <input class="gsearch" placeholder="🔍 Tìm trong Space…">
+  <a class="gicon" href="notifications.html" title="Notifications">🔔<span class="dot-badge">3</span></a>
+  <a class="gicon" href="settings.html" title="Settings">⚙</a>
+  <div class="gspace">🏢 SSV Space</div>
+  <div class="gav">Me</div>
+</div>
+
+<main class="main">
+  <header class="topbar">
+    <div>
+      <div class="crumb"><a href="reminder.html">Reminder</a> › Task Warning</div>
+      <h1>Task List Warning</h1>
+    </div>
+    <div class="spacer"></div>
+    <div class="meta">Cảnh báo trực tiếp trên danh sách Task · gom nhóm theo Project</div>
+  </header>
+
+  <nav class="subnav">
+    <a href="reminder.html">Dashboard</a>
+    <a class="on" href="reminder-warnings.html">Task Warning</a>
+    <a href="reminder-rules.html">Rule Setting</a>
+    <a href="reminder-history.html">History</a>
+  </nav>
+
+  <div class="content">
+    <div class="banner"><span class="i">ℹ</span><span>Đây là cảnh báo <b>trong hệ thống</b> (không phải push Slack). Cùng một Candidate với Reminder, nhưng hiển thị inline để bạn xử lý ngay. Bấm nhóm để lọc.</span></div>
+
+    <div class="grpbar">
+      <span class="gchip over on">🔴 Overdue <span class="c">3</span></span>
+      <span class="gchip near on">⏳ Near Deadline <span class="c">5</span></span>
+      <span class="gchip noup on">💤 No Update <span class="c">8</span></span>
+      <span class="gchip wait">💬 Waiting Reply <span class="c">4</span></span>
+    </div>
+
+    <!-- Core Platform -->
+    <div class="pgroup">
+      <div class="pghead"><span class="pico">CP</span><span class="pgname">Core Platform</span><span class="pgcount">· GitHub · 6 cảnh báo</span></div>
+      <div class="wcard">
+        <div class="wrow over">
+          <div class="wic over">🔴</div>
+          <div class="wmain">
+            <div class="wtitle"><span class="sq github">G</span><b>#318</b><span class="tt">Login screen crashes when refresh token expires</span></div>
+            <div class="wsub over">⚠ Overdue 1 day<span class="who">· Assignee: Nguyen V. A · Due 2026-07-15</span></div>
+          </div>
+          <div class="wact"><a class="abtn" href="task-detail.html">Mở</a><button class="abtn p">Nhắc ngay</button></div>
+        </div>
+        <div class="wrow noup">
+          <div class="wic noup">💤</div>
+          <div class="wmain">
+            <div class="wtitle"><span class="sq github">G</span><b>#291</b><span class="tt">Fix pagination offset in user search API</span></div>
+            <div class="wsub noup">⏳ No update 3 days<span class="who">· Assignee: Pham D · Status: In Progress</span></div>
+          </div>
+          <div class="wact"><a class="abtn" href="task-detail.html">Mở</a><button class="abtn p">Nhắc ngay</button></div>
+        </div>
+        <div class="wrow near">
+          <div class="wic near">⏳</div>
+          <div class="wmain">
+            <div class="wtitle"><span class="sq github">G</span><b>#324</b><span class="tt">Add rate-limit backoff for GitHub connector</span></div>
+            <div class="wsub near">⏳ Còn 7h đến hạn<span class="who">· Assignee: Le C · Due hôm nay 17:00</span></div>
+          </div>
+          <div class="wact"><a class="abtn" href="task-detail.html">Mở</a><button class="abtn p">Nhắc ngay</button></div>
+        </div>
+        <div class="wrow wait">
+          <div class="wic wait">💬</div>
+          <div class="wmain">
+            <div class="wtitle"><span class="sq github">G</span><b>#305</b><span class="tt">Clarify API contract for export endpoint</span></div>
+            <div class="wsub wait">💬 Waiting reply 2 days <span style="font-size:10px;background:var(--gray-weak);padding:1px 6px;border-radius:20px;margin-left:4px">Phase 2</span><span class="who">· comment cuối từ Customer</span></div>
+          </div>
+          <div class="wact"><a class="abtn" href="task-detail.html">Mở</a></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Mobile App -->
+    <div class="pgroup">
+      <div class="pghead"><span class="pico">MA</span><span class="pgname">Mobile App</span><span class="pgcount">· Backlog · 4 cảnh báo</span></div>
+      <div class="wcard">
+        <div class="wrow over">
+          <div class="wic over">🔴</div>
+          <div class="wmain">
+            <div class="wtitle"><span class="sq backlog">B</span><b>MOB-42</b><span class="tt">Crash khi mở app offline lần đầu</span></div>
+            <div class="wsub over">⚠ Overdue 2 days<span class="who">· Assignee: Tran T. B · Due 2026-07-14</span></div>
+          </div>
+          <div class="wact"><a class="abtn" href="task-detail.html">Mở</a><button class="abtn p">Nhắc ngay</button></div>
+        </div>
+        <div class="wrow noup">
+          <div class="wic noup">💤</div>
+          <div class="wmain">
+            <div class="wtitle"><span class="sq backlog">B</span><b>MOB-30</b><span class="tt">Cập nhật màn hình danh sách đơn hàng</span></div>
+            <div class="wsub noup">⏳ No update 4 days<span class="who">· Assignee: Tran T. B · Status: Doing</span></div>
+          </div>
+          <div class="wact"><a class="abtn" href="task-detail.html">Mở</a><button class="abtn p">Nhắc ngay</button></div>
+        </div>
+        <div class="wrow near">
+          <div class="wic near">⏳</div>
+          <div class="wmain">
+            <div class="wtitle"><span class="sq backlog">B</span><b>MOB-28</b><span class="tt">Push notification setup cho Android</span></div>
+            <div class="wsub near">⏳ Còn 5h đến hạn<span class="who">· Assignee: Le C · Due hôm nay 15:00</span></div>
+          </div>
+          <div class="wact"><a class="abtn" href="task-detail.html">Mở</a><button class="abtn p">Nhắc ngay</button></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</main>
+</body>
+</html>

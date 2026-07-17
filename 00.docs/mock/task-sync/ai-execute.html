@@ -1,0 +1,755 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Mock — AI Execute (Code Execution Workflow)</title>
+<style>
+  :root{
+    --bg:#f4f5f7; --surface:#fff; --surface-2:#fafbfc; --border:#e3e6ea; --border-strong:#d0d5db;
+    --text:#1a1f27; --text-2:#5b6472; --text-3:#8a93a2; --brand:#3b6fe0; --brand-weak:#e9f0ff;
+    --green:#1f9d55; --green-weak:#e6f6ec; --amber:#c47f16; --amber-weak:#fdf3e0; --red:#d0392b; --red-weak:#fceceb;
+    --purple:#7a5bf0; --purple-weak:#efeaff; --gray-weak:#eef0f3; --radius:10px;
+    --shadow:0 1px 2px rgba(20,30,50,.06),0 4px 16px rgba(20,30,50,.06);
+    --font:-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+    --mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{ --bg:#14171c; --surface:#1c2027; --surface-2:#21262e; --border:#2c323b; --border-strong:#3a414c;
+      --text:#e8ebef; --text-2:#a9b2be; --text-3:#7b8493; --brand:#6b93f0; --brand-weak:#23304d;
+      --green:#4ac57e; --green-weak:#1a3527; --amber:#e0a94a; --amber-weak:#3a2f18; --red:#ef6a5c; --red-weak:#3a201d;
+      --purple:#9b82f5; --purple-weak:#2a2350; --gray-weak:#262b33; --shadow:0 1px 2px rgba(0,0,0,.3),0 4px 16px rgba(0,0,0,.3); }
+  }
+  *{box-sizing:border-box;margin:0;padding:0;}
+  body{font-family:var(--font);background:var(--bg);color:var(--text);font-size:14px;line-height:1.55;-webkit-font-smoothing:antialiased;height:100vh;display:flex;flex-direction:column;overflow:hidden;}
+  a{color:inherit;}
+
+  /* GLOBAL TOP BAR (chrome chuẩn) */
+  .gbar{display:flex;align-items:center;gap:4px;background:var(--surface);border-bottom:1px solid var(--border);color:var(--text);padding:0 16px;height:48px;flex-shrink:0;}
+  .gbar .glogo{width:26px;height:26px;border-radius:6px;background:linear-gradient(135deg,var(--brand),var(--purple));color:#fff;display:grid;place-items:center;font-weight:700;font-size:14px;margin-right:10px;}
+  .gbar .gl{color:var(--text-2);font-size:13.5px;font-weight:550;padding:8px 11px;border-radius:7px;text-decoration:none;}
+  .gbar .gl:hover{background:var(--gray-weak);color:var(--text);}
+  .gbar .gl.on{background:var(--brand-weak);color:var(--brand);font-weight:650;}
+  .gbar .gsearch{margin-left:auto;background:var(--surface-2);border:1px solid var(--border-strong);border-radius:20px;padding:7px 14px;color:var(--text);font-size:12.5px;width:220px;}
+  .gbar .gsearch::placeholder{color:var(--text-3);}
+  .gbar .gicon{width:34px;height:34px;border-radius:8px;display:grid;place-items:center;font-size:16px;color:var(--text-2);cursor:pointer;position:relative;margin-left:6px;text-decoration:none;}
+  .gbar .gicon:hover{background:var(--gray-weak);color:var(--text);}
+  .gbar .gspace{display:flex;align-items:center;gap:7px;margin-left:10px;font-size:12.5px;font-weight:600;color:var(--text-2);}
+  .gbar .gav{width:28px;height:28px;border-radius:50%;background:var(--purple);color:#fff;display:grid;place-items:center;font-size:11px;font-weight:700;margin-left:10px;}
+  .gbar .gicon .dot-badge{position:absolute;top:4px;right:4px;min-width:15px;height:15px;padding:0 3px;border-radius:20px;background:var(--red);color:#fff;font-size:9.5px;font-weight:700;display:grid;place-items:center;border:1.5px solid var(--surface);}
+
+  /* PROJECT HEADER BAR */
+  .pbar{display:flex;align-items:center;gap:12px;background:var(--surface);border-bottom:1px solid var(--border);padding:12px 18px;flex-shrink:0;}
+  .pbar .pico{width:30px;height:30px;border-radius:8px;background:linear-gradient(135deg,#3b6fe0,#7a5bf0);color:#fff;display:grid;place-items:center;font-weight:700;font-size:13px;}
+  .pbar .pname{font-size:16px;font-weight:700;} .pbar .pkey{font-size:12px;color:var(--text-3);font-weight:500;margin-left:2px;}
+  .spacer{flex:1;}
+  .members{display:flex;align-items:center;}
+  .members .m{width:28px;height:28px;border-radius:50%;border:2px solid var(--surface);display:grid;place-items:center;font-size:10.5px;font-weight:700;color:#fff;margin-left:-7px;}
+  .members .more{background:var(--gray-weak);color:var(--text-2);}
+
+  /* LAYOUT */
+  .wrap{flex:1;display:grid;grid-template-columns:196px 1fr;overflow:hidden;}
+  .pmenu{background:var(--surface);border-right:1px solid var(--border);display:flex;flex-direction:column;overflow-y:auto;}
+  .pm-item{display:flex;align-items:center;gap:12px;padding:11px 16px;color:var(--text-2);cursor:pointer;font-size:14px;font-weight:550;border-left:3px solid transparent;text-decoration:none;}
+  .pm-item:hover{background:var(--gray-weak);color:var(--text);}
+  .pm-item.active{background:var(--brand-weak);border-left-color:var(--brand);color:var(--brand);font-weight:650;}
+  .pm-item .ic{width:20px;text-align:center;font-size:15px;}
+  .pm-item .c{margin-left:auto;font-size:11px;font-weight:700;background:var(--gray-weak);color:var(--text-3);border-radius:20px;padding:1px 8px;}
+  .pm-item.active .c{background:var(--surface);color:var(--brand);}
+  .pm-add{margin:12px 14px;display:flex;align-items:center;justify-content:center;gap:8px;background:var(--brand);color:#fff;border:none;border-radius:8px;padding:10px;font-size:13px;font-weight:600;cursor:pointer;text-decoration:none;}
+  .pm-add:hover{filter:brightness(1.06);}
+  .pm-div{height:1px;background:var(--border);margin:8px 16px;}
+
+  .main{display:flex;flex-direction:column;overflow:hidden;min-width:0;}
+  .btn{display:inline-flex;align-items:center;gap:7px;border:1px solid var(--border-strong);background:var(--surface);color:var(--text);padding:7px 13px;border-radius:8px;font-size:12.5px;font-weight:550;cursor:pointer;font-family:inherit;text-decoration:none;}
+  .btn:hover{background:var(--surface-2);}
+  .btn.sm{padding:6px 11px;font-size:12px;}
+  .btn.primary{background:var(--brand);border-color:var(--brand);color:#fff;}
+  .btn.primary:hover{filter:brightness(1.06);background:var(--brand);}
+  .btn.ghost{border-color:var(--purple);color:var(--purple);background:var(--purple-weak);}
+  .btn.danger{border-color:var(--red);color:var(--red);background:var(--red-weak);}
+  .btn[disabled]{opacity:.5;cursor:not-allowed;}
+
+  /* BREADCRUMB */
+  .dtopbar{display:flex;align-items:center;gap:10px;padding:10px 24px;border-bottom:1px solid var(--border);background:var(--surface);font-size:12.5px;color:var(--text-3);flex-shrink:0;flex-wrap:wrap;}
+  .dtopbar a{text-decoration:none;color:var(--text-2);}
+  .dtopbar a:hover{color:var(--brand);}
+  .dtopbar .back{font-weight:600;color:var(--text-2);}
+  .dtopbar .sep{color:var(--border-strong);}
+
+  /* SCROLLABLE BODY */
+  .scroll{overflow-y:auto;flex:1;min-width:0;padding:22px 24px 28px;}
+  .sheet{max-width:none;margin:0;}
+
+  /* CARD chung */
+  .card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);box-shadow:var(--shadow);margin-bottom:16px;}
+  .card-h{display:flex;align-items:center;gap:10px;padding:13px 18px;border-bottom:1px solid var(--border);font-size:13px;font-weight:650;}
+  .card-h .tag{margin-left:auto;font-size:11px;font-weight:600;color:var(--text-3);}
+  .card-b{padding:16px 18px;}
+
+  /* RUN HEADER */
+  .rhead{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);box-shadow:var(--shadow);padding:18px 20px;margin-bottom:16px;}
+  .rh-top{display:flex;align-items:center;gap:10px;margin-bottom:10px;flex-wrap:wrap;}
+  .itype{font-size:11px;font-weight:700;padding:3px 10px;border-radius:5px;color:#fff;}
+  .itype.bug{background:#e0563f;}
+  .ih-key{font-family:var(--mono);font-size:12.5px;color:var(--text-3);font-weight:600;}
+  .src-chip{display:inline-flex;align-items:center;gap:5px;font-size:11px;font-weight:700;padding:3px 9px;border-radius:6px;}
+  .src-chip.github{background:#1a1f27;color:#fff;} @media(prefers-color-scheme:dark){.src-chip.github{background:#0d1117;border:1px solid var(--border);}}
+  .run-badge{margin-left:auto;font-size:11.5px;font-weight:700;padding:4px 13px;border-radius:20px;color:#fff;background:var(--text-3);}
+  .run-badge.running{background:var(--brand);} .run-badge.wait{background:var(--amber);}
+  .run-badge.done{background:var(--green);} .run-badge.fail{background:var(--red);} .run-badge.abort{background:var(--text-3);}
+  h1.title{font-size:20px;font-weight:700;letter-spacing:-.3px;line-height:1.3;margin:4px 0 10px;}
+  h1.title .ja{font-weight:700;}
+  .rh-facts{display:flex;flex-wrap:wrap;gap:8px 22px;font-size:12px;color:var(--text-3);margin-top:6px;}
+  .rh-facts .k{color:var(--text-3);} .rh-facts .v{color:var(--text-2);font-weight:600;margin-left:5px;}
+  .rh-facts code{font-family:var(--mono);font-size:11.5px;color:var(--brand);background:var(--brand-weak);padding:1px 7px;border-radius:5px;}
+  .rh-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:14px;}
+
+  /* Grid: stepper (trái) + panel (phải) */
+  .runlayout{display:grid;grid-template-columns:340px 1fr;gap:16px;align-items:start;}
+  @media (max-width:980px){ .runlayout{grid-template-columns:1fr;} }
+
+  /* STEPPER */
+  .stepper{list-style:none;}
+  .step{display:flex;gap:12px;padding:12px 8px;border-radius:10px;position:relative;}
+  .step + .step{margin-top:2px;}
+  .step .rail{position:absolute;left:24px;top:38px;bottom:-14px;width:2px;background:var(--border);}
+  .step:last-child .rail{display:none;}
+  .step .dot{width:34px;height:34px;border-radius:50%;flex-shrink:0;display:grid;place-items:center;font-size:14px;font-weight:700;border:2px solid var(--border-strong);background:var(--surface);color:var(--text-3);z-index:1;}
+  .step .stx{flex:1;min-width:0;padding-top:3px;}
+  .step .stitle{font-size:13.5px;font-weight:650;display:flex;align-items:center;gap:8px;}
+  .step .sdesc{font-size:11.5px;color:var(--text-3);margin-top:2px;}
+  .step .sdesc code{font-family:var(--mono);font-size:11px;color:var(--text-2);}
+  .step .smeta{font-size:10.5px;color:var(--text-3);margin-top:4px;font-family:var(--mono);}
+  /* trạng thái step */
+  .step.pending .dot{}
+  .step.running .dot{border-color:var(--brand);color:var(--brand);background:var(--brand-weak);animation:pulse 1.1s ease-in-out infinite;}
+  .step.wait .dot{border-color:var(--amber);color:var(--amber);background:var(--amber-weak);}
+  .step.success .dot{border-color:var(--green);background:var(--green);color:#fff;}
+  .step.failed .dot{border-color:var(--red);background:var(--red);color:#fff;}
+  .step.skipped .dot{opacity:.6;}
+  .step.running{background:var(--brand-weak);}
+  .step.wait{background:var(--amber-weak);}
+  .step .pill{font-size:9.5px;font-weight:800;text-transform:uppercase;letter-spacing:.4px;padding:2px 8px;border-radius:20px;background:var(--gray-weak);color:var(--text-3);}
+  .step.running .pill{background:var(--brand);color:#fff;}
+  .step.wait .pill{background:var(--amber);color:#fff;}
+  .step.success .pill{background:var(--green-weak);color:var(--green);}
+  .step.failed .pill{background:var(--red);color:#fff;}
+  @keyframes pulse{0%,100%{box-shadow:0 0 0 0 rgba(59,111,224,.4);}50%{box-shadow:0 0 0 6px rgba(59,111,224,0);}}
+
+  /* PANEL phải */
+  .panel .card-b{padding:0;}
+  .plan-b{padding:16px 18px;}
+  .kv{display:flex;gap:10px;font-size:12.5px;padding:7px 0;border-bottom:1px dashed var(--border);}
+  .kv:last-child{border-bottom:none;}
+  .kv .k{color:var(--text-3);width:130px;flex-shrink:0;}
+  .kv .v{color:var(--text);font-weight:550;}
+  .kv code{font-family:var(--mono);font-size:11.5px;color:var(--brand);}
+  .filelist{margin:4px 0 0;padding-left:0;list-style:none;}
+  .filelist li{font-family:var(--mono);font-size:12px;padding:5px 10px;border:1px solid var(--border);border-radius:7px;background:var(--surface-2);margin-bottom:6px;display:flex;align-items:center;gap:8px;}
+  .filelist .badge{font-size:9.5px;font-weight:700;padding:1px 7px;border-radius:20px;}
+  .filelist .badge.mod{background:var(--amber-weak);color:var(--amber);}
+  .filelist .badge.add{background:var(--green-weak);color:var(--green);}
+  .callout{display:flex;gap:9px;font-size:12px;padding:11px 13px;border-radius:9px;margin:2px 0 0;}
+  .callout.warn{background:var(--amber-weak);color:var(--amber);border:1px solid var(--amber);}
+  .callout.info{background:var(--brand-weak);color:var(--brand);border:1px solid var(--brand-weak);}
+  .gate-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px;padding-top:14px;border-top:1px solid var(--border);}
+
+  /* LOG (terminal) */
+  .log-h{display:flex;align-items:center;gap:10px;padding:11px 16px;border-bottom:1px solid var(--border);font-size:12.5px;font-weight:650;}
+  .log-h .live{margin-left:auto;font-size:10.5px;font-weight:700;color:var(--green);display:inline-flex;align-items:center;gap:5px;}
+  .log-h .live .b{width:7px;height:7px;border-radius:50%;background:var(--green);animation:pulse2 1s infinite;}
+  @keyframes pulse2{50%{opacity:.3;}}
+  .term{background:#0d1117;color:#c9d1d9;font-family:var(--mono);font-size:11.5px;line-height:1.65;padding:14px 16px;height:280px;overflow-y:auto;border-radius:0 0 var(--radius) var(--radius);}
+  @media(prefers-color-scheme:light){.term{background:#12151b;}}
+  .term .ln{white-space:pre-wrap;word-break:break-word;}
+  .term .t{color:#6e7681;} .term .ok{color:#3fb950;} .term .err{color:#f85149;}
+  .term .warn{color:#d29922;} .term .cmd{color:#58a6ff;} .term .dim{color:#8b949e;}
+
+  /* DIFF tóm tắt */
+  .diff{font-family:var(--mono);font-size:11.5px;border:1px solid var(--border);border-radius:9px;overflow:hidden;margin-top:4px;}
+  .diff .dfile{background:var(--surface-2);padding:6px 12px;font-weight:650;border-bottom:1px solid var(--border);color:var(--text-2);}
+  .diff .dl{padding:1px 12px;white-space:pre-wrap;}
+  .diff .dl.add{background:rgba(31,157,85,.12);color:var(--green);}
+  .diff .dl.del{background:rgba(208,57,43,.12);color:var(--red);}
+  .diff .dl.ctx{color:var(--text-3);}
+
+  /* PR preview */
+  .pr-title{font-size:14px;font-weight:700;margin-bottom:6px;}
+  .pr-target{font-size:11.5px;color:var(--text-3);margin-bottom:12px;}
+  .pr-target code{font-family:var(--mono);color:var(--brand);}
+  .pr-body{font-size:12.5px;background:var(--surface-2);border:1px solid var(--border);border-radius:9px;padding:12px 14px;white-space:pre-wrap;color:var(--text);}
+  .prlink{display:inline-flex;align-items:center;gap:7px;font-size:12.5px;font-weight:650;color:var(--brand);text-decoration:none;}
+
+  /* Toast Notification */
+  .toasts{position:fixed;right:18px;bottom:18px;display:flex;flex-direction:column;gap:8px;z-index:60;}
+  .toast{background:var(--surface);border:1px solid var(--border);border-left:3px solid var(--brand);border-radius:9px;box-shadow:var(--shadow);padding:10px 14px;font-size:12.5px;max-width:320px;display:flex;gap:9px;align-items:flex-start;animation:slidein .2s ease;}
+  .toast.ok{border-left-color:var(--green);} .toast.err{border-left-color:var(--red);} .toast.warn{border-left-color:var(--amber);}
+  .toast .tt{font-weight:650;} .toast .td{color:var(--text-3);font-size:11.5px;margin-top:1px;}
+  @keyframes slidein{from{transform:translateX(20px);opacity:0;}}
+
+  .muted{color:var(--text-3);font-size:12px;}
+  .hidden{display:none!important;}
+</style>
+</head>
+<body>
+<!-- GLOBAL TOP BAR -->
+<div class="gbar">
+  <div class="glogo">T</div>
+  <a class="gl" href="dashboard.html">Dashboard</a>
+  <a class="gl" href="reminder.html">Reminders</a>
+  <a class="gl" href="performance.html">Performance</a>
+  <a class="gl" href="translation.html">Translation</a>
+  <a class="gl" href="index.html">Connectors</a>
+  <input class="gsearch" placeholder="🔍 Tìm trong Space…">
+  <a class="gicon" href="notifications.html" title="Notifications">🔔<span class="dot-badge">3</span></a>
+  <a class="gicon" href="settings.html" title="Settings">⚙</a>
+  <div class="gspace">🏢 SSV Space</div>
+  <div class="gav">Me</div>
+</div>
+
+<!-- PROJECT HEADER BAR -->
+<div class="pbar">
+  <div class="pico">CO</div>
+  <div><span class="pname">Core Platform</span> <span class="pkey">· GitHub · saishunkan/core</span></div>
+  <div class="spacer"></div>
+  <div class="members">
+    <div class="m" style="background:#3b6fe0">NA</div>
+    <div class="m" style="background:#1f9d55">TB</div>
+    <div class="m" style="background:#c47f16">LC</div>
+    <div class="m more">+5</div>
+  </div>
+  <a class="btn" href="index.html" style="margin-left:12px"><span>🔄</span> Sync now</a>
+</div>
+
+<!-- BODY -->
+<div class="wrap">
+  <!-- PROJECT MENU -->
+  <nav class="pmenu">
+    <a class="pm-add" href="#" onclick="return false">＋ Add Task</a>
+    <a class="pm-item" href="project-home.html"><span class="ic">🏠</span> Home</a>
+    <a class="pm-item" href="task-list.html"><span class="ic">📋</span> Tasks <span class="c">45</span></a>
+    <a class="pm-item" href="board.html"><span class="ic">📊</span> Board</a>
+    <div class="pm-div"></div>
+    <a class="pm-item active" href="#" onclick="return false"><span class="ic">🤖</span> AI Execute</a>
+    <a class="pm-item" href="project-home.html"><span class="ic">⏰</span> Reminders</a>
+    <a class="pm-item" href="project-home.html"><span class="ic">🌐</span> Translation</a>
+    <div class="pm-div"></div>
+    <a class="pm-item" href="settings.html"><span class="ic">⚙</span> Agent Settings</a>
+  </nav>
+
+  <!-- MAIN -->
+  <main class="main">
+    <!-- BREADCRUMB -->
+    <div class="dtopbar">
+      <a class="back" href="task-detail.html">↩ Về Task Detail</a>
+      <span class="sep">|</span>
+      <span>🤖 AI Execute · Run <b style="color:var(--text-2)" id="runIdCrumb">run_2f8c…</b></span>
+    </div>
+
+    <!-- SCROLLABLE CONTENT -->
+    <div class="scroll">
+      <div class="sheet">
+
+        <!-- RUN HEADER -->
+        <div class="rhead">
+          <div class="rh-top">
+            <span class="itype bug">Bug</span>
+            <span class="ih-key">#318</span>
+            <span class="src-chip github">GH GitHub</span>
+            <span class="run-badge" id="runBadge">Sẵn sàng</span>
+          </div>
+          <h1 class="title">
+            <span class="ja">セッション中にリフレッシュトークンが失効するとログイン画面がクラッシュする</span>
+          </h1>
+          <div class="muted" style="margin:-4px 0 8px">🌐 <b>Màn hình login bị crash khi refresh token hết hạn giữa phiên</b> <span style="color:var(--purple)">· JA → VI</span></div>
+          <div class="rh-facts">
+            <span><span class="k">Repo:</span><span class="v">saishunkan/core</span></span>
+            <span><span class="k">Base:</span><span class="v"><code>develop</code></span></span>
+            <span><span class="k">Branch:</span><span class="v" id="factBranch"><code>feature/318-fix-token-refresh</code></span></span>
+            <span><span class="k">Agent:</span><span class="v" id="factAgent">Claude Code (local · headless)</span></span>
+            <span><span class="k">Assignee:</span><span class="v">Nguyen V. A</span></span>
+          </div>
+
+          <div class="rh-actions">
+            <button class="btn primary" id="btnStart" onclick="startRun()">▶ AI Execute</button>
+            <button class="btn" id="btnReset" onclick="resetRun()" disabled>↺ Chạy lại (Replay)</button>
+            <div class="spacer"></div>
+            <button class="btn danger" id="btnAbort" onclick="abortRun()" disabled>■ Abort &amp; dọn worktree</button>
+          </div>
+        </div>
+
+        <div class="runlayout">
+          <!-- CỘT TRÁI: STEPPER -->
+          <div class="card" style="margin-bottom:0">
+            <div class="card-h">🧭 Tiến trình Run <span class="tag" id="stepCount">0 / 8</span></div>
+            <div class="card-b">
+              <ul class="stepper" id="stepper">
+                <li class="step pending" data-step="read">
+                  <div class="rail"></div><div class="dot">1</div>
+                  <div class="stx">
+                    <div class="stitle">READ Issue <span class="pill">chờ</span></div>
+                    <div class="sdesc">Đọc từ Unified Task (title/body/comment/label)</div>
+                    <div class="smeta"></div>
+                  </div>
+                </li>
+                <li class="step pending" data-step="analyze">
+                  <div class="rail"></div><div class="dot">2</div>
+                  <div class="stx">
+                    <div class="stitle">ANALYZE / PLAN <span class="pill">chờ</span></div>
+                    <div class="sdesc">AI phân tích yêu cầu → sinh Plan (draft)</div>
+                    <div class="smeta"></div>
+                  </div>
+                </li>
+                <li class="step pending" data-step="gate1">
+                  <div class="rail"></div><div class="dot">✓</div>
+                  <div class="stx">
+                    <div class="stitle">Xác nhận Plan <span class="pill">HITL</span></div>
+                    <div class="sdesc">Con người duyệt trước khi động vào source</div>
+                    <div class="smeta"></div>
+                  </div>
+                </li>
+                <li class="step pending" data-step="checkout">
+                  <div class="rail"></div><div class="dot">3</div>
+                  <div class="stx">
+                    <div class="stitle">CHECKOUT source <span class="pill">chờ</span></div>
+                    <div class="sdesc">fetch develop + tạo git worktree cho Run</div>
+                    <div class="smeta"></div>
+                  </div>
+                </li>
+                <li class="step pending" data-step="branch">
+                  <div class="rail"></div><div class="dot">4</div>
+                  <div class="stx">
+                    <div class="stitle">CREATE branch <span class="pill">chờ</span></div>
+                    <div class="sdesc"><code>feature/318-fix-token-refresh</code></div>
+                    <div class="smeta"></div>
+                  </div>
+                </li>
+                <li class="step pending" data-step="code">
+                  <div class="rail"></div><div class="dot">5</div>
+                  <div class="stx">
+                    <div class="stitle">CODE <span class="pill">chờ</span></div>
+                    <div class="sdesc">Local Agent sinh code trong worktree</div>
+                    <div class="smeta"></div>
+                  </div>
+                </li>
+                <li class="step pending" data-step="test">
+                  <div class="rail"></div><div class="dot">6</div>
+                  <div class="stx">
+                    <div class="stitle">TEST <span class="pill">chờ</span></div>
+                    <div class="sdesc">cmd: <code>npm test</code></div>
+                    <div class="smeta"></div>
+                  </div>
+                </li>
+                <li class="step pending" data-step="gate2">
+                  <div class="rail"></div><div class="dot">✓</div>
+                  <div class="stx">
+                    <div class="stitle">Xác nhận PR <span class="pill">HITL</span></div>
+                    <div class="sdesc">Duyệt diff + PR body trước khi tạo PR</div>
+                    <div class="smeta"></div>
+                  </div>
+                </li>
+                <li class="step pending" data-step="pr">
+                  <div class="dot">7</div>
+                  <div class="stx">
+                    <div class="stitle">CREATE PR → develop <span class="pill">chờ</span></div>
+                    <div class="sdesc">push branch + mở Pull Request</div>
+                    <div class="smeta"></div>
+                  </div>
+                </li>
+              </ul>
+            </div>
+          </div>
+
+          <!-- CỘT PHẢI: PANEL động -->
+          <div style="display:flex;flex-direction:column;gap:16px;">
+
+            <!-- Panel: trạng thái rỗng ban đầu -->
+            <div class="card panel" id="panelIdle">
+              <div class="card-h">🤖 AI Code Execution Workflow</div>
+              <div class="plan-b">
+                <p style="font-size:13px">Bấm <b>▶ AI Execute</b> để hệ thống điều phối AI cục bộ hiện thực Issue này: đọc yêu cầu → phân tích → tạo branch → sinh code → chạy test → tạo Pull Request vào <code>develop</code>.</p>
+                <div class="callout info" style="margin-top:14px">
+                  ℹ️ Có <b>2 điểm dừng xác nhận</b> (duyệt Plan, duyệt PR). Hệ thống <b>không tự merge</b> — bạn review PR rồi mới merge.
+                </div>
+                <div class="kv" style="margin-top:14px"><span class="k">Điều kiện</span><span class="v" style="color:var(--green)">✓ Đủ điều kiện — repo map OK, agent đã đăng nhập, token có quyền PR</span></div>
+              </div>
+            </div>
+
+            <!-- Panel: PLAN (gate 1) -->
+            <div class="card panel hidden" id="panelPlan">
+              <div class="card-h">📋 Plan do AI đề xuất <span class="tag">cần xác nhận</span></div>
+              <div class="plan-b">
+                <div class="kv"><span class="k">Tóm tắt yêu cầu</span><span class="v">Khi refresh token hết hạn giữa phiên, điều hướng an toàn về màn hình login thay vì crash.</span></div>
+                <div class="kv"><span class="k">Nguyên nhân (nghi ngờ)</span><span class="v">HTTP interceptor không bắt lỗi <code>401</code> khi refresh thất bại.</span></div>
+                <div class="kv"><span class="k">Hướng sửa</span><span class="v">Bắt <code>401</code> ở interceptor → xoá session → redirect <code>/login</code>; thêm guard chống vòng lặp refresh.</span></div>
+                <div class="kv"><span class="k">Lệnh test</span><span class="v"><code>npm test -- auth</code></span></div>
+                <div class="kv" style="border-bottom:none"><span class="k">File dự kiến sửa</span><span class="v" style="flex:1">
+                  <ul class="filelist" style="margin-top:0">
+                    <li><span class="badge mod">MOD</span> src/auth/token-interceptor.ts</li>
+                    <li><span class="badge mod">MOD</span> src/auth/session.ts</li>
+                    <li><span class="badge add">ADD</span> src/auth/__tests__/token-refresh.test.ts</li>
+                  </ul>
+                </span></div>
+
+                <div class="callout warn">
+                  ⚠️ <b>Cảnh báo cloud:</b> repo <b>saishunkan/core</b> đang bật gửi source ra LLM cloud (Anthropic, DPA no-train). Nội dung file liên quan sẽ được gửi để phân tích. <a href="settings.html" style="color:inherit;text-decoration:underline">Đổi ở Agent Settings</a>.
+                </div>
+
+                <div class="gate-actions">
+                  <button class="btn primary" onclick="approvePlan()">✓ Approve &amp; tiếp tục</button>
+                  <button class="btn" onclick="toast('Đã mở khối ghi chú (demo)','Bạn có thể thêm ràng buộc cho AI','')">✎ Edit Plan / thêm ghi chú</button>
+                  <button class="btn danger" onclick="abortRun()">✕ Cancel</button>
+                </div>
+              </div>
+            </div>
+
+            <!-- Panel: TEST FAIL -->
+            <div class="card panel hidden" id="panelFail">
+              <div class="card-h" style="color:var(--red)">✕ Test thất bại — chưa tạo PR <span class="tag">2 / 14 test fail</span></div>
+              <div class="plan-b">
+                <div class="callout warn" style="background:var(--red-weak);color:var(--red);border-color:var(--red)">
+                  Một số test không qua. Theo nguyên tắc, <b>Run dừng ở TEST</b> và <b>không</b> tạo PR. Bạn có thể đẩy log lỗi lại cho AI để sửa, hoặc dừng.
+                </div>
+                <div class="diff" style="margin-top:12px">
+                  <div class="dfile">FAIL src/auth/__tests__/token-refresh.test.ts</div>
+                  <div class="dl del">✕ redirects to /login when refresh returns 401</div>
+                  <div class="dl ctx">   Expected: navigation to "/login"</div>
+                  <div class="dl ctx">   Received: TypeError: cannot read 'clear' of undefined</div>
+                  <div class="dl del">✕ does not loop when refresh repeatedly fails</div>
+                </div>
+                <div class="gate-actions">
+                  <button class="btn primary" onclick="retryCode()">🔁 Retry code (đưa log lỗi cho AI)</button>
+                  <button class="btn danger" onclick="abortRun()">■ Abort</button>
+                </div>
+              </div>
+            </div>
+
+            <!-- Panel: PR PREVIEW (gate 2) -->
+            <div class="card panel hidden" id="panelPr">
+              <div class="card-h" style="color:var(--green)">✓ Test PASS — xem lại trước khi tạo PR <span class="tag">14 / 14 test</span></div>
+              <div class="plan-b">
+                <div class="pr-title">fix(auth): redirect to login on refresh token expiry</div>
+                <div class="pr-target">→ vào <code>develop</code> · từ <code>feature/318-fix-token-refresh</code> · 3 file thay đổi (+58 / −7)</div>
+
+                <div class="diff">
+                  <div class="dfile">src/auth/token-interceptor.ts</div>
+                  <div class="dl ctx">  if (res.status === 401) {</div>
+                  <div class="dl del">-   return Promise.reject(err);</div>
+                  <div class="dl add">+   await session.clear();</div>
+                  <div class="dl add">+   router.replace('/login');</div>
+                  <div class="dl add">+   return;</div>
+                  <div class="dl ctx">  }</div>
+                </div>
+
+                <div style="font-size:12px;font-weight:650;margin:14px 0 6px">Nội dung PR (theo mẫu Git workflow)</div>
+                <div class="pr-body">## Why
+Khi refresh token hết hạn giữa phiên, interceptor không xử lý 401 → app crash thay vì đưa user về màn hình login.
+
+## What
+- Bắt lỗi 401 trong token-interceptor, xoá session và redirect /login
+- Thêm guard chống vòng lặp refresh liên tục
+- Thêm test cho luồng refresh hết hạn
+
+## TODO
+- [x] Sửa interceptor xử lý 401
+- [x] Thêm test token-refresh
+- [ ] QA verify trên staging
+
+Refs #318</div>
+
+                <div class="callout info" style="margin-top:12px">
+                  ℹ️ Commit theo <b>Conventional Commits</b> (English ≤50). <b>Không</b> auto-merge, <b>không</b> thêm AI co-author trailer.
+                </div>
+
+                <div class="gate-actions">
+                  <button class="btn primary" onclick="approvePr()">🚀 Approve &amp; tạo Pull Request</button>
+                  <button class="btn" onclick="toast('Mở editor PR body (demo)','','')">✎ Edit PR body</button>
+                  <button class="btn danger" onclick="discardPr()">🗑 Discard (giữ branch)</button>
+                </div>
+              </div>
+            </div>
+
+            <!-- Panel: DONE -->
+            <div class="card panel hidden" id="panelDone">
+              <div class="card-h" style="color:var(--green)">🎉 Run hoàn tất — Pull Request đã tạo</div>
+              <div class="plan-b">
+                <div class="kv"><span class="k">Pull Request</span><span class="v"><a class="prlink" href="#" onclick="toast('Mở trình duyệt (demo)','github.com/saishunkan/core/pull/482','');return false">🔗 saishunkan/core #482 — mở GitHub</a></span></div>
+                <div class="kv"><span class="k">Branch</span><span class="v"><code>feature/318-fix-token-refresh</code> → <code>develop</code></span></div>
+                <div class="kv"><span class="k">Test</span><span class="v" style="color:var(--green)">14 / 14 PASS</span></div>
+                <div class="kv"><span class="k">Thời lượng Run</span><span class="v" id="doneDur">2m 41s</span></div>
+                <div class="kv" style="border-bottom:none"><span class="k">Ghi vết</span><span class="v">exec_log + prompt + diff đã lưu để Audit / Replay</span></div>
+                <div class="callout info" style="margin-top:12px">
+                  👤 Bước tiếp theo là <b>con người</b>: review PR trên GitHub rồi quyết định merge vào <code>develop</code>. Kết quả Run này trở thành <b>Evidence</b> cho Performance Evaluation.
+                </div>
+                <div class="gate-actions">
+                  <button class="btn" onclick="resetRun()">↺ Chạy lại với prompt/model khác (Replay)</button>
+                  <a class="btn" href="task-detail.html">← Về Task Detail</a>
+                </div>
+              </div>
+            </div>
+
+            <!-- Panel: ABORTED -->
+            <div class="card panel hidden" id="panelAbort">
+              <div class="card-h" style="color:var(--text-3)">■ Run đã dừng</div>
+              <div class="plan-b">
+                <p style="font-size:13px">Run đã bị hủy. Worktree tạm đã được dọn. Không có branch/PR nào được tạo trên remote.</p>
+                <div class="gate-actions">
+                  <button class="btn primary" onclick="resetRun()">▶ Bắt đầu Run mới</button>
+                </div>
+              </div>
+            </div>
+
+            <!-- LOG (luôn hiện khi chạy) -->
+            <div class="card panel hidden" id="panelLog" style="margin-bottom:0">
+              <div class="log-h">🖥 Log thực thi
+                <span class="live" id="logLive"><span class="b"></span> LIVE</span>
+              </div>
+              <div class="term" id="term"></div>
+            </div>
+
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </main>
+</div>
+
+<div class="toasts" id="toasts"></div>
+
+<script>
+  var $ = function(id){ return document.getElementById(id); };
+
+  /* ── tiện ích ── */
+  function setBadge(cls, txt){ var b=$('runBadge'); b.className='run-badge '+cls; b.textContent=txt; }
+  function stepEl(name){ return document.querySelector('.step[data-step="'+name+'"]'); }
+  function setStep(name, state, opts){
+    opts = opts || {};
+    var el = stepEl(name); if(!el) return;
+    el.className = 'step ' + state;
+    var pill = el.querySelector('.pill');
+    var labels = {pending:'chờ',running:'đang chạy',wait:'chờ bạn',success:'xong',failed:'lỗi',skipped:'bỏ qua'};
+    if (el.dataset.step==='gate1'||el.dataset.step==='gate2'){ if(state==='wait'){labels.wait='cần duyệt';} else if(state==='success'){labels.success='đã duyệt';} }
+    pill.textContent = labels[state] || state;
+    if (opts.meta!=null){ el.querySelector('.smeta').textContent = opts.meta; }
+    updateCount();
+  }
+  function updateCount(){
+    var done = document.querySelectorAll('.step.success').length;
+    $('stepCount').textContent = done + ' / 8';
+  }
+  function showPanel(id){
+    ['panelIdle','panelPlan','panelFail','panelPr','panelDone','panelAbort'].forEach(function(p){ $(p).classList.add('hidden'); });
+    if(id) $(id).classList.remove('hidden');
+  }
+  function log(kind, text){
+    var t=$('term');
+    var ts = '[' + nextClock() + '] ';
+    var span = '<span class="ln"><span class="t">'+ts+'</span><span class="'+(kind||'')+'">'+text+'</span></span>';
+    t.insertAdjacentHTML('beforeend', span);
+    t.scrollTop = t.scrollHeight;
+  }
+  /* đồng hồ tăng dần giả lập (không dùng Date thật để mock ổn định) */
+  var _clk = 0;
+  function nextClock(){ _clk += 3; var m=Math.floor(_clk/60), s=_clk%60; return (m<10?'0':'')+m+':'+(s<10?'0':'')+s; }
+  function toast(title, desc, cls){
+    var box=document.createElement('div');
+    box.className='toast '+(cls||'');
+    box.innerHTML='<span>🔔</span><div><div class="tt">'+title+'</div>'+(desc?'<div class="td">'+desc+'</div>':'')+'</div>';
+    $('toasts').appendChild(box);
+    setTimeout(function(){ box.style.opacity='0'; box.style.transition='.4s'; setTimeout(function(){box.remove();},400); }, 3400);
+  }
+
+  /* trình tự chạy giả lập: mỗi bước hẹn giờ ngắn cho ra cảm giác tiến trình */
+  var timers = [];
+  function later(fn, ms){ var id=setTimeout(fn, ms); timers.push(id); return id; }
+  function clearTimers(){ timers.forEach(clearTimeout); timers=[]; }
+
+  var running = false;
+
+  /* ── BẮT ĐẦU RUN ── */
+  function startRun(){
+    resetState(false);
+    running = true;
+    $('btnStart').disabled = true;
+    $('btnAbort').disabled = false;
+    $('btnReset').disabled = true;
+    $('panelLog').classList.remove('hidden');
+    $('logLive').classList.remove('hidden');
+    setBadge('running','Đang chạy');
+    toast('AI Execute bắt đầu','Run #318 · agent: Claude Code (local)','');
+
+    // READ
+    setStep('read','running');
+    log('cmd','$ read unified-task #318 (title, body, 5 comments, labels)');
+    later(function(){
+      log('ok','✓ Đọc Issue từ Unified Task (không gọi GitHub trực tiếp)');
+      setStep('read','success',{meta:'0.4s · nguồn: task_current'});
+      // ANALYZE
+      setStep('analyze','running');
+      log('cmd','$ claude -p "phân tích issue + đề xuất plan" (headless)');
+      log('dim','  … gửi context (đã redaction secret/PII) tới agent');
+      later(function(){
+        log('ok','✓ Agent trả về Plan: 3 file, test cmd = npm test -- auth');
+        setStep('analyze','success',{meta:'11.2s · model: claude-opus · v.local'});
+        // GATE 1
+        setStep('gate1','wait');
+        setBadge('wait','Chờ duyệt Plan');
+        showPanel('panelPlan');
+        $('logLive').classList.add('hidden');
+        log('warn','⏸ Chờ con người duyệt Plan (HITL gate 1)…');
+        toast('Plan cần duyệt','Xem & Approve để tiếp tục','warn');
+      }, 1300);
+    }, 900);
+  }
+
+  /* ── GATE 1: duyệt Plan ── */
+  function approvePlan(){
+    setStep('gate1','success');
+    showPanel(null);
+    $('logLive').classList.remove('hidden');
+    setBadge('running','Đang chạy');
+    log('ok','✓ Plan được duyệt bởi Me (Nguyen V. A)');
+
+    // CHECKOUT
+    setStep('checkout','running');
+    log('cmd','$ git fetch origin develop && git worktree add runs/run_2f8c develop');
+    later(function(){
+      log('ok','✓ Worktree tạo tại $APPDATA/workspaces/core/run_2f8c (base: develop @ a91f0c2)');
+      setStep('checkout','success',{meta:'3.1s · base develop @a91f0c2'});
+      // BRANCH
+      setStep('branch','running');
+      log('cmd','$ git checkout -b feature/318-fix-token-refresh');
+      later(function(){
+        log('ok','✓ Nhánh feature/318-fix-token-refresh (từ develop)');
+        setStep('branch','success',{meta:'feature/318-fix-token-refresh'});
+        // CODE
+        setStep('code','running');
+        log('cmd','$ claude -p "hiện thực plan đã duyệt" --apply-to-worktree');
+        log('dim','  editing src/auth/token-interceptor.ts …');
+        later(function(){ log('dim','  editing src/auth/session.ts …'); }, 700);
+        later(function(){ log('dim','  creating src/auth/__tests__/token-refresh.test.ts …'); }, 1300);
+        later(function(){
+          log('ok','✓ Agent sửa 3 file (+58 / −7) · commit: fix(auth): redirect to login on refresh token expiry');
+          setStep('code','success',{meta:'48.6s · 3 file · +58/−7'});
+          // TEST
+          runTest(false); // lần đầu: FAIL để demo nhánh lỗi
+        }, 2100);
+      }, 800);
+    }, 1000);
+  }
+
+  /* ── TEST ── firstPass=false → fail; true → pass ── */
+  function runTest(pass){
+    setStep('test','running');
+    log('cmd','$ npm test -- auth');
+    later(function(){
+      if(!pass){
+        log('err','✕ 2 / 14 test FAIL (token-refresh.test.ts)');
+        setStep('test','failed',{meta:'FAIL · 2/14'});
+        setBadge('fail','Test lỗi');
+        showPanel('panelFail');
+        $('logLive').classList.add('hidden');
+        toast('Test thất bại','Chưa tạo PR — có thể Retry','err');
+      } else {
+        log('ok','✓ 14 / 14 test PASS');
+        setStep('test','success',{meta:'PASS · 14/14'});
+        // GATE 2
+        setStep('gate2','wait');
+        setBadge('wait','Chờ duyệt PR');
+        showPanel('panelPr');
+        $('logLive').classList.add('hidden');
+        log('warn','⏸ Chờ con người duyệt PR (HITL gate 2)…');
+        toast('Test PASS','Xem diff & Approve để tạo PR','ok');
+      }
+    }, 1400);
+  }
+
+  /* ── RETRY CODE sau khi fail ── */
+  function retryCode(){
+    showPanel(null);
+    $('logLive').classList.remove('hidden');
+    setBadge('running','Đang chạy (retry)');
+    setStep('test','pending',{meta:''});
+    setStep('code','running');
+    log('warn','↻ Retry: đưa log lỗi test lại cho agent');
+    log('cmd','$ claude -p "sửa lỗi test: session undefined + refresh loop" --apply-to-worktree');
+    later(function(){ log('dim','  patching src/auth/session.ts (khởi tạo session store) …'); }, 700);
+    later(function(){
+      log('ok','✓ Agent vá thêm (+9 / −2) · commit: fix(auth): guard null session + stop refresh loop');
+      setStep('code','success',{meta:'19.4s · +9/−2 (retry)'});
+      runTest(true); // lần này PASS
+    }, 1600);
+  }
+
+  /* ── GATE 2: tạo PR ── */
+  function approvePr(){
+    setStep('gate2','success');
+    showPanel(null);
+    $('logLive').classList.remove('hidden');
+    setBadge('running','Đang tạo PR');
+    log('ok','✓ PR được duyệt bởi Me');
+    setStep('pr','running');
+    log('cmd','$ git push -u origin feature/318-fix-token-refresh');
+    later(function(){ log('dim','  → tạo Pull Request vào develop …'); }, 800);
+    later(function(){
+      log('ok','✓ PR #482 tạo: fix(auth): redirect to login on refresh token expiry → develop');
+      log('dim','  ✎ exec_log + prompt + diff.patch đã lưu (Audit/Replay)');
+      setStep('pr','success',{meta:'PR #482 → develop'});
+      setBadge('done','Hoàn tất');
+      $('logLive').classList.add('hidden');
+      showPanel('panelDone');
+      $('btnAbort').disabled = true;
+      $('btnReset').disabled = false;
+      running = false;
+      toast('PR đã tạo 🎉','saishunkan/core #482 → develop','ok');
+    }, 1500);
+  }
+  function discardPr(){
+    setBadge('abort','Đã hủy PR');
+    log('warn','🗑 Bỏ tạo PR (branch feature/318-fix-token-refresh vẫn giữ cục bộ)');
+    showPanel('panelAbort');
+    $('logLive').classList.add('hidden');
+    $('btnAbort').disabled = true; $('btnReset').disabled = false; running=false;
+  }
+
+  /* ── ABORT ── */
+  function abortRun(){
+    clearTimers();
+    running = false;
+    log('err','■ Abort — dừng tiến trình, dọn worktree run_2f8c');
+    setBadge('abort','Đã dừng');
+    ['read','analyze','gate1','checkout','branch','code','test','gate2','pr'].forEach(function(s){
+      var el=stepEl(s);
+      if(el && !el.classList.contains('success')) setStep(s,'pending',{meta:''});
+    });
+    showPanel('panelAbort');
+    $('logLive').classList.add('hidden');
+    $('btnAbort').disabled = true;
+    $('btnReset').disabled = false;
+    $('btnStart').disabled = false;
+  }
+
+  /* ── RESET / trạng thái đầu ── */
+  function resetState(showIdle){
+    clearTimers(); _clk = 0;
+    $('term').innerHTML='';
+    ['read','analyze','gate1','checkout','branch','code','test','gate2','pr'].forEach(function(s){ setStep(s,'pending',{meta:''}); });
+    if(showIdle){ showPanel('panelIdle'); $('panelLog').classList.add('hidden'); }
+  }
+  function resetRun(){
+    resetState(true);
+    setBadge('', 'Sẵn sàng');
+    $('btnStart').disabled = false;
+    $('btnAbort').disabled = true;
+    $('btnReset').disabled = true;
+    running = false;
+    toast('Sẵn sàng Run mới','(Replay: cùng issue, có thể đổi prompt/model)','');
+  }
+
+  // init
+  updateCount();
+</script>
+</body>
+</html>
