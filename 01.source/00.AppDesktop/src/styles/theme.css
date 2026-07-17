@@ -1,0 +1,646 @@
+/* ============================================================
+   Global design system — ported 1:1 from 00.docs/mock/task-sync.
+   Blue/purple accent, green/amber/red semantics, light + dark
+   (prefers-color-scheme). Tokens + base styles + reusable
+   utility classes shared across every screen.
+   ============================================================ */
+
+:root {
+  /* Surfaces & neutrals (mock canonical) */
+  --bg: #f4f5f7;
+  --surface: #ffffff;
+  --surface-2: #fafbfc;
+  --border: #e3e6ea;
+  --border-strong: #d0d5db;
+
+  /* Text */
+  --text: #1a1f27;
+  --text-2: #5b6472;
+  --text-3: #8a93a2;
+
+  /* Accents */
+  --brand: #3b6fe0;
+  --brand-weak: #e9f0ff;
+  --purple: #7a5bf0;
+  --purple-weak: #efeaff;
+  --green: #1f9d55;
+  --green-weak: #e6f6ec;
+  --amber: #c47f16;
+  --amber-weak: #fdf3e0;
+  --red: #d0392b;
+  --red-weak: #fceceb;
+  --gray-weak: #eef0f3;
+
+  --radius: 10px;
+  --shadow: 0 1px 2px rgba(20, 30, 50, 0.06), 0 4px 16px rgba(20, 30, 50, 0.06);
+
+  --font: -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial,
+    "Hiragino Kaku Gothic ProN", "Noto Sans JP", sans-serif;
+  --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+
+  /* ---- Compatibility aliases (existing components) ---- */
+  --primary: var(--brand);
+  --primary-hover: #2f5fc9;
+  --primary-weak: var(--brand-weak);
+  --primary-weak-text: var(--brand);
+  --text-muted: var(--text-2);
+  --text-faint: var(--text-3);
+  --danger: var(--red);
+  --danger-weak: var(--red-weak);
+  --info-weak: var(--brand-weak);
+  --info-weak-text: var(--brand);
+  --warn-weak: var(--amber-weak);
+  --warn-weak-text: var(--amber);
+  --ring: rgba(59, 111, 224, 0.28);
+  --radius-sm: 8px;
+  --radius-lg: 14px;
+  --shadow-sm: 0 1px 2px rgba(20, 30, 50, 0.06);
+  --shadow-md: var(--shadow);
+  --shadow-lg: 0 20px 60px rgba(0, 0, 0, 0.3);
+  --font-sans: var(--font);
+
+  /* Chiều cao chung cho control 1 hàng (input/select/nút nhỏ) — để input và
+     select luôn cao BẰNG NHAU (native <select> mặc định thấp hơn input). */
+  --control-h: 36px;
+
+  /* Type scale (mock is ~14px base) */
+  --fs-xs: 0.75rem;   /* 12px */
+  --fs-sm: 0.8125rem; /* 13px */
+  --fs-base: 0.875rem; /* 14px */
+  --fs-md: 1rem;      /* 16px */
+  --fs-lg: 1.0625rem; /* 17px */
+  --fs-xl: 1.375rem;  /* 22px */
+
+  font-size: 16px;
+  color-scheme: light;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #14171c;
+    --surface: #1c2027;
+    --surface-2: #21262e;
+    --border: #2c323b;
+    --border-strong: #3a414c;
+    --text: #e8ebef;
+    --text-2: #a9b2be;
+    --text-3: #7b8493;
+    --brand: #6b93f0;
+    --brand-weak: #23304d;
+    --purple: #9b82f5;
+    --purple-weak: #2a2350;
+    --green: #4ac57e;
+    --green-weak: #1a3527;
+    --amber: #e0a94a;
+    --amber-weak: #3a2f18;
+    --red: #ef6a5c;
+    --red-weak: #3a201d;
+    --gray-weak: #262b33;
+    --shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 4px 16px rgba(0, 0, 0, 0.3);
+    --primary-hover: #5a84e8;
+    --ring: rgba(107, 147, 240, 0.35);
+    color-scheme: dark;
+  }
+}
+
+/* Explicit theme override (Settings → theme). Wins over prefers-color-scheme.
+   `system` removes the attribute and falls back to the media query above. */
+:root[data-theme='dark'] {
+  --bg: #14171c;
+  --surface: #1c2027;
+  --surface-2: #21262e;
+  --border: #2c323b;
+  --border-strong: #3a414c;
+  --text: #e8ebef;
+  --text-2: #a9b2be;
+  --text-3: #7b8493;
+  --brand: #6b93f0;
+  --brand-weak: #23304d;
+  --purple: #9b82f5;
+  --purple-weak: #2a2350;
+  --green: #4ac57e;
+  --green-weak: #1a3527;
+  --amber: #e0a94a;
+  --amber-weak: #3a2f18;
+  --red: #ef6a5c;
+  --red-weak: #3a201d;
+  --gray-weak: #262b33;
+  --shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 4px 16px rgba(0, 0, 0, 0.3);
+  --primary-hover: #5a84e8;
+  --ring: rgba(107, 147, 240, 0.35);
+  color-scheme: dark;
+}
+:root[data-theme='light'] {
+  --bg: #f4f5f7;
+  --surface: #ffffff;
+  --surface-2: #fafbfc;
+  --border: #e3e6ea;
+  --border-strong: #d0d5db;
+  --text: #1a1f27;
+  --text-2: #5b6472;
+  --text-3: #8a93a2;
+  --brand: #3b6fe0;
+  --brand-weak: #e9f0ff;
+  --purple: #7a5bf0;
+  --purple-weak: #efeaff;
+  --green: #1f9d55;
+  --green-weak: #e6f6ec;
+  --amber: #c47f16;
+  --amber-weak: #fdf3e0;
+  --red: #d0392b;
+  --red-weak: #fceceb;
+  --gray-weak: #eef0f3;
+  --shadow: 0 1px 2px rgba(20, 30, 50, 0.06), 0 4px 16px rgba(20, 30, 50, 0.06);
+  --primary-hover: #2f5fc9;
+  --ring: rgba(59, 111, 224, 0.28);
+  color-scheme: light;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#app {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  font-family: var(--font);
+  font-size: var(--fs-base);
+  line-height: 1.5;
+  color: var(--text);
+  background: var(--bg);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+}
+
+h1,
+h2,
+h3 {
+  line-height: 1.25;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  margin: 0;
+}
+
+a {
+  color: inherit;
+  text-decoration: none;
+}
+
+:focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: 2px;
+}
+
+.spacer {
+  flex: 1;
+}
+.mono {
+  font-family: var(--mono);
+}
+
+/* ---------- Flat-page chrome (shared by top-bar screens) ---------- */
+.topbar {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 16px 24px;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface);
+  flex-shrink: 0;
+}
+.topbar h1 {
+  font-size: var(--fs-lg);
+  font-weight: 650;
+}
+.topbar .meta {
+  font-size: var(--fs-xs);
+  color: var(--text-3);
+}
+.content {
+  padding: 20px 24px 40px;
+  overflow-y: auto;
+  flex: 1;
+}
+
+/* ---------- Buttons (mock spec) ---------- */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  padding: 8px 13px;
+  font-size: var(--fs-sm);
+  font-weight: 550;
+  line-height: 1.2;
+  border-radius: 8px;
+  border: 1px solid var(--border-strong);
+  background: var(--surface);
+  color: var(--text);
+  cursor: pointer;
+  white-space: nowrap;
+  font-family: inherit;
+  transition: background 140ms ease, border-color 140ms ease,
+    filter 140ms ease, transform 80ms ease;
+}
+.btn:hover {
+  background: var(--surface-2);
+}
+.btn:active {
+  transform: translateY(1px);
+}
+.btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.btn-primary,
+.btn.primary {
+  background: var(--brand);
+  border-color: var(--brand);
+  color: #fff;
+}
+.btn-primary:hover,
+.btn.primary:hover {
+  background: var(--primary-hover);
+  border-color: var(--primary-hover);
+  filter: brightness(1.02);
+}
+.btn.purple {
+  background: var(--purple);
+  border-color: var(--purple);
+  color: #fff;
+}
+.btn-ghost,
+.btn.ghost {
+  border-color: transparent;
+  background: transparent;
+  color: var(--text-2);
+}
+.btn-ghost:hover,
+.btn.ghost:hover {
+  background: var(--gray-weak);
+  border-color: transparent;
+}
+.btn.danger,
+.btn-danger {
+  color: var(--red);
+  border-color: var(--red-weak);
+}
+.btn.danger:hover,
+.btn-danger:hover {
+  background: var(--red-weak);
+}
+.btn.sm {
+  padding: 6px 10px;
+  font-size: var(--fs-xs);
+}
+.btn-icon {
+  height: 34px;
+  width: 34px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: var(--text-2);
+  font-size: 1.1rem;
+  border-radius: 8px;
+  cursor: pointer;
+  display: inline-grid;
+  place-items: center;
+  transition: background 140ms ease, color 140ms ease;
+}
+.btn-icon:hover {
+  background: var(--gray-weak);
+  color: var(--text);
+}
+.btn-icon.danger:hover {
+  background: var(--red-weak);
+  color: var(--red);
+}
+
+/* ---------- Form controls ---------- */
+input,
+textarea,
+select,
+.input {
+  font-family: inherit;
+  font-size: var(--fs-sm);
+  padding: 9px 11px;
+  border: 1px solid var(--border-strong);
+  border-radius: 8px;
+  background: var(--surface-2);
+  color: var(--text);
+  transition: border-color 150ms ease, box-shadow 150ms ease, background 150ms ease;
+}
+/* Ép cùng 1 chiều cao cho các control 1 hàng. Native <select> tính chiều cao
+   theo font-metrics khác <input> nên dù cùng padding vẫn thấp hơn — set height
+   cố định + box-sizing:border-box (đã có ở reset *) để chúng bằng nhau tuyệt
+   đối. Loại trừ checkbox/radio (giữ kích thước mặc định) và textarea (đa dòng). */
+input:not([type='checkbox']):not([type='radio']),
+select,
+.input {
+  height: var(--control-h);
+  line-height: 1.2;
+}
+input:focus,
+textarea:focus,
+select:focus,
+.input:focus {
+  outline: none;
+  border-color: var(--brand);
+  background: var(--surface);
+  box-shadow: 0 0 0 3px var(--ring);
+}
+.input.mono {
+  font-family: var(--mono);
+  font-size: var(--fs-xs);
+}
+textarea {
+  min-height: 88px;
+  resize: vertical;
+}
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  margin-bottom: 0;
+}
+.field-label,
+.field > label {
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  color: var(--text-2);
+}
+.field .hint {
+  font-size: var(--fs-xs);
+  color: var(--text-3);
+}
+
+/* ---------- Cards ---------- */
+.card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  overflow: hidden;
+}
+.card-h {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 13px 16px;
+  border-bottom: 1px solid var(--border);
+  font-size: var(--fs-sm);
+  font-weight: 650;
+}
+.card-h .tag {
+  margin-left: auto;
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  color: var(--text-3);
+}
+.card-b {
+  padding: 14px 16px;
+}
+
+/* ---------- Badges / pills ---------- */
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11.5px;
+  font-weight: 600;
+  padding: 3px 9px;
+  border-radius: 20px;
+}
+.badge.ok {
+  background: var(--green-weak);
+  color: var(--green);
+}
+.badge.sync {
+  background: var(--brand-weak);
+  color: var(--brand);
+}
+.badge.warn {
+  background: var(--amber-weak);
+  color: var(--amber);
+}
+.badge.err {
+  background: var(--red-weak);
+  color: var(--red);
+}
+.badge.off {
+  background: var(--gray-weak);
+  color: var(--text-3);
+}
+.dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  display: inline-block;
+}
+
+/* ---------- Toggle switch ---------- */
+.switch {
+  width: 42px;
+  height: 24px;
+  border-radius: 20px;
+  background: var(--brand);
+  position: relative;
+  cursor: pointer;
+  flex-shrink: 0;
+  border: none;
+  padding: 0;
+}
+.switch::after {
+  content: "";
+  position: absolute;
+  width: 19px;
+  height: 19px;
+  border-radius: 50%;
+  background: #fff;
+  top: 2.5px;
+  right: 2.5px;
+  transition: 0.15s;
+}
+.switch.off {
+  background: var(--border-strong);
+}
+.switch.off::after {
+  right: auto;
+  left: 2.5px;
+}
+
+/* ---------- Segmented control ---------- */
+.seg {
+  display: inline-flex;
+  border: 1px solid var(--border-strong);
+  border-radius: 8px;
+  overflow: hidden;
+  flex-shrink: 0;
+}
+.seg button {
+  border: none;
+  background: var(--surface);
+  padding: 7px 13px;
+  font-size: var(--fs-sm);
+  font-weight: 550;
+  cursor: pointer;
+  color: var(--text-2);
+  font-family: inherit;
+  border-right: 1px solid var(--border);
+  border-radius: 0;
+}
+.seg button:last-child {
+  border-right: none;
+}
+.seg button.on {
+  background: var(--brand);
+  color: #fff;
+}
+
+/* ---------- Chips ---------- */
+.chip {
+  font-size: var(--fs-sm);
+  font-weight: 550;
+  padding: 6px 12px;
+  border: 1px solid var(--border-strong);
+  border-radius: 20px;
+  background: var(--surface);
+  cursor: pointer;
+  color: var(--text-2);
+}
+.chip.on {
+  background: var(--text);
+  color: var(--bg);
+  border-color: var(--text);
+}
+
+/* ---------- Source squares / icons ---------- */
+.src-ic {
+  border-radius: 9px;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  font-weight: 700;
+}
+.sq,
+.sqs {
+  border-radius: 5px;
+  display: grid;
+  place-items: center;
+  font-weight: 700;
+  flex-shrink: 0;
+}
+.src-ic.backlog,
+.sq.backlog,
+.sqs.backlog {
+  background: #e8f4ff;
+  color: #1b8ae0;
+}
+.src-ic.github,
+.sq.github,
+.sqs.github {
+  background: #1a1f27;
+  color: #fff;
+}
+.src-ic.google,
+.sq.google,
+.sqs.google {
+  background: #fef2f2;
+  color: #ea4335;
+}
+.src-ic.notion,
+.sq.notion,
+.sqs.notion {
+  background: var(--gray-weak);
+  color: var(--text-3);
+}
+@media (prefers-color-scheme: dark) {
+  .src-ic.backlog,
+  .sq.backlog,
+  .sqs.backlog {
+    background: #173049;
+  }
+  .src-ic.github,
+  .sq.github,
+  .sqs.github {
+    background: #0d1117;
+    border: 1px solid var(--border);
+  }
+  .src-ic.google,
+  .sq.google,
+  .sqs.google {
+    background: #3a201d;
+  }
+}
+
+/* Explicit theme override for source-icon colors (mirrors the media block above). */
+:root[data-theme='dark'] .src-ic.backlog,
+:root[data-theme='dark'] .sq.backlog,
+:root[data-theme='dark'] .sqs.backlog {
+  background: #173049;
+}
+:root[data-theme='dark'] .src-ic.github,
+:root[data-theme='dark'] .sq.github,
+:root[data-theme='dark'] .sqs.github {
+  background: #0d1117;
+  border: 1px solid var(--border);
+}
+:root[data-theme='dark'] .src-ic.google,
+:root[data-theme='dark'] .sq.google,
+:root[data-theme='dark'] .sqs.google {
+  background: #3a201d;
+}
+:root[data-theme='light'] .src-ic.backlog,
+:root[data-theme='light'] .sq.backlog,
+:root[data-theme='light'] .sqs.backlog {
+  background: #e8f4ff;
+  color: #1b8ae0;
+}
+:root[data-theme='light'] .src-ic.github,
+:root[data-theme='light'] .sq.github,
+:root[data-theme='light'] .sqs.github {
+  background: #1a1f27;
+  color: #fff;
+}
+:root[data-theme='light'] .src-ic.google,
+:root[data-theme='light'] .sq.google,
+:root[data-theme='light'] .sqs.google {
+  background: #fef2f2;
+  color: #ea4335;
+}
+
+/* ---------- Notes ---------- */
+.note {
+  display: flex;
+  gap: 9px;
+  font-size: var(--fs-sm);
+  color: var(--text-2);
+  background: var(--brand-weak);
+  padding: 11px 14px;
+  border-radius: 9px;
+}
+.note .i {
+  color: var(--brand);
+  font-weight: 700;
+}
+.note.warn {
+  background: var(--amber-weak);
+}
+.note.warn .i {
+  color: var(--amber);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition: none !important;
+    animation: none !important;
+  }
+}
