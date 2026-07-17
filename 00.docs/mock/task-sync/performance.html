@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Mock — Member Performance</title>
+<style>
+  :root{
+    --bg:#f4f5f7;--surface:#fff;--surface-2:#fafbfc;--border:#e3e6ea;--border-strong:#d0d5db;
+    --text:#1a1f27;--text-2:#5b6472;--text-3:#8a93a2;--brand:#3b6fe0;--brand-weak:#e9f0ff;
+    --green:#1f9d55;--green-weak:#e6f6ec;--amber:#c47f16;--amber-weak:#fdf3e0;--red:#d0392b;--red-weak:#fceceb;
+    --purple:#7a5bf0;--gray-weak:#eef0f3;--radius:10px;--shadow:0 1px 2px rgba(20,30,50,.06),0 4px 16px rgba(20,30,50,.06);
+    --font:-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;--mono:ui-monospace,Menlo,Consolas,monospace;
+  }
+  @media(prefers-color-scheme:dark){:root{--bg:#14171c;--surface:#1c2027;--surface-2:#21262e;--border:#2c323b;--border-strong:#3a414c;--text:#e8ebef;--text-2:#a9b2be;--text-3:#7b8493;--brand:#6b93f0;--brand-weak:#23304d;--green:#4ac57e;--green-weak:#1a3527;--amber:#e0a94a;--amber-weak:#3a2f18;--red:#ef6a5c;--red-weak:#3a201d;--purple:#9b82f5;--gray-weak:#262b33;--shadow:0 1px 2px rgba(0,0,0,.3),0 4px 16px rgba(0,0,0,.3);}}
+  *{box-sizing:border-box;margin:0;padding:0;}
+  body{font-family:var(--font);background:var(--bg);color:var(--text);font-size:14px;line-height:1.5;-webkit-font-smoothing:antialiased;height:100vh;display:flex;flex-direction:column;overflow:hidden;}
+  a{text-decoration:none;color:inherit;}
+  .gbar{display:flex;align-items:center;gap:4px;background:var(--surface);border-bottom:1px solid var(--border);color:var(--text);padding:0 16px;height:48px;flex-shrink:0;}
+  .gbar .glogo{width:26px;height:26px;border-radius:6px;background:linear-gradient(135deg,var(--brand),var(--purple));color:#fff;display:grid;place-items:center;font-weight:700;font-size:14px;margin-right:10px;}
+  .gbar .gl{color:var(--text-2);font-size:13.5px;font-weight:550;padding:8px 11px;border-radius:7px;}
+  .gbar .gl:hover{background:var(--gray-weak);color:var(--text);}
+  .gbar .gl.on{background:var(--brand-weak);color:var(--brand);font-weight:650;}
+  .gbar .gsearch{margin-left:auto;background:var(--surface-2);border:1px solid var(--border-strong);border-radius:20px;padding:7px 14px;color:var(--text);font-size:12.5px;width:200px;}
+  .gbar .gsearch::placeholder{color:var(--text-3);}
+  .gbar .gicon{width:34px;height:34px;border-radius:8px;display:grid;place-items:center;font-size:16px;color:var(--text-2);cursor:pointer;position:relative;margin-left:6px;}
+  .gbar .gicon:hover{background:var(--gray-weak);color:var(--text);}
+  .gbar .gicon .dot-badge{position:absolute;top:4px;right:4px;min-width:15px;height:15px;padding:0 3px;border-radius:20px;background:var(--red);color:#fff;font-size:9.5px;font-weight:700;display:grid;place-items:center;border:1.5px solid var(--surface);}
+  .gbar .gspace{display:flex;align-items:center;gap:7px;margin-left:10px;font-size:12.5px;font-weight:600;color:var(--text-2);}
+  .gbar .gav{width:28px;height:28px;border-radius:50%;background:var(--purple);color:#fff;display:grid;place-items:center;font-size:11px;font-weight:700;margin-left:10px;}
+
+  .main{display:flex;flex-direction:column;overflow:hidden;flex:1;}
+  .topbar{display:flex;align-items:center;gap:14px;padding:15px 24px;border-bottom:1px solid var(--border);background:var(--surface);}
+  .topbar h1{font-size:17px;font-weight:650;}.topbar .meta{font-size:12px;color:var(--text-3);}
+  .spacer{flex:1;}
+  .btn{display:inline-flex;align-items:center;gap:7px;border:1px solid var(--border-strong);background:var(--surface);color:var(--text);padding:8px 13px;border-radius:8px;font-size:13px;font-weight:550;cursor:pointer;font-family:inherit;}
+  .btn:hover{background:var(--surface-2);}.btn.primary{background:var(--brand);border-color:var(--brand);color:#fff;}
+  .fsel{background:var(--surface-2);border:1px solid var(--border-strong);border-radius:8px;padding:8px 11px;font-size:13px;color:var(--text);font-family:inherit;font-weight:550;}
+
+  .subnav{display:flex;gap:2px;padding:0 24px;background:var(--surface);border-bottom:1px solid var(--border);}
+  .subnav a{padding:11px 14px;font-size:13px;font-weight:600;color:var(--text-2);border-bottom:2px solid transparent;margin-bottom:-1px;}
+  .subnav a:hover{color:var(--text);}.subnav a.on{color:var(--brand);border-bottom-color:var(--brand);}
+
+  .content{padding:20px 24px 40px;overflow-y:auto;}
+
+  .banner{display:flex;gap:9px;font-size:12px;color:var(--text-2);background:var(--brand-weak);border:1px solid var(--border);border-radius:var(--radius);padding:12px 14px;margin-bottom:18px;}
+  .banner .i{color:var(--brand);font-weight:700;}
+
+  /* summary tiles */
+  .tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:20px;}
+  .tile{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);box-shadow:var(--shadow);padding:15px 16px;}
+  .tile .l{font-size:12px;color:var(--text-3);font-weight:600;}
+  .tile .n{font-size:28px;font-weight:750;letter-spacing:-1px;margin-top:6px;}
+  .tile .f{font-size:11.5px;color:var(--text-3);margin-top:2px;}
+
+  .tblwrap{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);box-shadow:var(--shadow);overflow:hidden;}
+  .thead{display:flex;align-items:center;gap:10px;padding:14px 16px;border-bottom:1px solid var(--border);font-size:13.5px;font-weight:650;}
+  .thead .tag{margin-left:auto;font-size:11px;font-weight:600;color:var(--text-3);}
+  table{width:100%;border-collapse:collapse;font-size:13px;}
+  th{text-align:left;padding:10px 16px;font-size:11px;font-weight:700;color:var(--text-3);text-transform:uppercase;letter-spacing:.4px;border-bottom:1px solid var(--border);background:var(--surface-2);white-space:nowrap;}
+  th.num,td.num{text-align:center;}
+  td{padding:13px 16px;border-bottom:1px solid var(--border);vertical-align:middle;}
+  tr:last-child td{border-bottom:none;}
+  tbody tr{cursor:pointer;}
+  tbody tr:hover td{background:var(--surface-2);}
+  .mem{display:flex;align-items:center;gap:11px;}
+  .av{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;font-size:12px;font-weight:700;color:#fff;flex-shrink:0;}
+  .av.a{background:#3b6fe0;}.av.b{background:#7a5bf0;}.av.c{background:#1f9d55;}.av.d{background:#c47f16;}.av.e{background:#d0392b;}
+  .mem b{font-weight:650;display:block;} .mem s{font-size:11.5px;color:var(--text-3);text-decoration:none;}
+  .role{font-size:11px;font-weight:700;padding:3px 9px;border-radius:20px;text-transform:uppercase;letter-spacing:.3px;}
+  .role.dev{background:var(--brand-weak);color:var(--brand);}.role.qa{background:var(--green-weak);color:var(--green);}.role.com{background:#f0e9ff;color:var(--purple);}
+  @media(prefers-color-scheme:dark){.role.com{background:#2b2350;}}
+  .score{display:flex;align-items:center;gap:10px;}
+  .ring{--p:82;width:40px;height:40px;border-radius:50%;flex-shrink:0;background:conic-gradient(var(--c) calc(var(--p)*1%),var(--gray-weak) 0);display:grid;place-items:center;}
+  .ring::before{content:"";position:absolute;width:30px;height:30px;border-radius:50%;background:var(--surface);}
+  .ring span{position:relative;font-size:12px;font-weight:750;}
+  .score .big{font-size:20px;font-weight:750;letter-spacing:-.5px;}
+  .dbar{display:flex;flex-direction:column;gap:3px;min-width:120px;}
+  .dline{display:flex;align-items:center;gap:6px;font-size:10.5px;}
+  .dline .dl{width:14px;color:var(--text-3);} .dline .track{flex:1;height:5px;border-radius:4px;background:var(--gray-weak);overflow:hidden;}
+  .dline .fill{height:100%;border-radius:4px;}
+  .trend{display:inline-flex;align-items:center;gap:5px;font-size:12px;font-weight:650;}
+  .trend.up{color:var(--green);}.trend.down{color:var(--red);}.trend.flat{color:var(--text-3);}
+  .status{font-size:11px;font-weight:700;padding:3px 9px;border-radius:20px;}
+  .status.draft{background:var(--amber-weak);color:var(--amber);}
+  .status.review{background:var(--brand-weak);color:var(--brand);}
+  .status.final{background:var(--green-weak);color:var(--green);}
+  .mock-tag{position:fixed;top:9px;right:12px;font-size:10px;font-weight:700;letter-spacing:.5px;color:var(--amber);background:var(--amber-weak);padding:3px 9px;border-radius:20px;z-index:40;}
+  @media(max-width:1000px){.tiles{grid-template-columns:repeat(2,1fr);}}
+</style>
+</head>
+<body>
+<div class="mock-tag">MOCK</div>
+<div class="gbar">
+  <div class="glogo">T</div>
+  <a class="gl" href="dashboard.html">Dashboard</a>
+  <a class="gl" href="reminder.html">Reminders</a>
+  <a class="gl on" href="performance.html">Performance</a>
+  <a class="gl" href="translation.html">Translation</a>
+  <a class="gl" href="index.html">Connectors</a>
+  <input class="gsearch" placeholder="🔍 Tìm trong Space…">
+  <a class="gicon" href="notifications.html" title="Notifications">🔔<span class="dot-badge">3</span></a>
+  <a class="gicon" href="settings.html" title="Settings">⚙</a>
+  <div class="gspace">🏢 SSV Space</div>
+  <div class="gav">Me</div>
+</div>
+
+<main class="main">
+  <header class="topbar">
+    <div><h1>Member Performance Evaluation</h1><div class="meta">Metric → Context → Evidence → AI Analysis → Manager Review → Final</div></div>
+    <div class="spacer"></div>
+    <select class="fsel"><option>Period: 2026 Q2</option><option>Period: 2026 Q1</option><option>Tháng 6/2026</option></select>
+    <select class="fsel"><option>Mọi Project</option><option>Core Platform</option><option>Mobile App</option></select>
+    <a class="btn primary" href="evaluation-template.html"><span>📐</span> Template</a>
+  </header>
+
+  <nav class="subnav">
+    <a class="on" href="performance.html">Members</a>
+    <a href="performance-detail.html">Member Detail</a>
+    <a href="evaluation-template.html">Evaluation Template</a>
+  </nav>
+
+  <div class="content">
+    <div class="banner"><span class="i">ℹ</span><span>Kỳ <b>2026 Q2</b> đang mở. AI đã sinh <b>Draft</b> cho các thành viên; Manager cần review để chốt <b>Final</b>. Điểm dựa trên Metric + Context Attribution + Evidence — <b>không</b> kết luận từ raw count.</span></div>
+
+    <div class="tiles">
+      <div class="tile"><div class="l">Thành viên trong kỳ</div><div class="n">5</div><div class="f">Developer 3 · Tester 1 · Comtor 1</div></div>
+      <div class="tile"><div class="l">Điểm trung bình team</div><div class="n">80.4</div><div class="f">/ 100 · so với Q1: +1.2</div></div>
+      <div class="tile"><div class="l">Chờ Manager review</div><div class="n" style="color:var(--amber)">3</div><div class="f">Draft đã sẵn sàng</div></div>
+      <div class="tile"><div class="l">Cần chú ý (Trend ↓)</div><div class="n" style="color:var(--red)">1</div><div class="f">xu hướng giảm 3 tháng</div></div>
+    </div>
+
+    <div class="tblwrap">
+      <div class="thead">📋 Đánh giá theo thành viên <span class="tag">2026 Q2 · Role-based Template · versioned</span></div>
+      <table>
+        <thead>
+          <tr>
+            <th>Member</th><th>Role</th><th>Overall</th><th>Dimension breakdown</th><th class="num">Trend</th><th class="num">Status</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr onclick="location.href='performance-detail.html'">
+            <td><div class="mem"><div class="av a">NA</div><div><b>Nguyen V. A</b><s>Developer · Core Platform</s></div></div></td>
+            <td><span class="role dev">Developer</span></td>
+            <td><div class="score"><div class="ring" style="--p:82;--c:var(--brand)"><span>82</span></div><div><div class="big">82.1</div></div></div></td>
+            <td>
+              <div class="dbar">
+                <div class="dline"><span class="dl">De</span><div class="track"><div class="fill" style="width:82%;background:var(--brand)"></div></div><b>82</b></div>
+                <div class="dline"><span class="dl">Qu</span><div class="track"><div class="fill" style="width:75%;background:var(--amber)"></div></div><b>75</b></div>
+                <div class="dline"><span class="dl">Re</span><div class="track"><div class="fill" style="width:90%;background:var(--green)"></div></div><b>90</b></div>
+                <div class="dline"><span class="dl">Wf</span><div class="track"><div class="fill" style="width:85%;background:var(--purple)"></div></div><b>85</b></div>
+              </div>
+            </td>
+            <td class="num"><span class="trend flat">→ Stable</span></td>
+            <td class="num"><span class="status review">In Review</span></td>
+          </tr>
+          <tr onclick="location.href='performance-detail.html'">
+            <td><div class="mem"><div class="av b">TB</div><div><b>Tran T. B</b><s>Developer · Mobile App</s></div></div></td>
+            <td><span class="role dev">Developer</span></td>
+            <td><div class="score"><div class="ring" style="--p:68;--c:var(--red)"><span>68</span></div><div><div class="big">68.4</div></div></div></td>
+            <td>
+              <div class="dbar">
+                <div class="dline"><span class="dl">De</span><div class="track"><div class="fill" style="width:72%;background:var(--brand)"></div></div><b>72</b></div>
+                <div class="dline"><span class="dl">Qu</span><div class="track"><div class="fill" style="width:58%;background:var(--red)"></div></div><b>58</b></div>
+                <div class="dline"><span class="dl">Re</span><div class="track"><div class="fill" style="width:70%;background:var(--amber)"></div></div><b>70</b></div>
+                <div class="dline"><span class="dl">Wf</span><div class="track"><div class="fill" style="width:74%;background:var(--purple)"></div></div><b>74</b></div>
+              </div>
+            </td>
+            <td class="num"><span class="trend down">↓ Declining</span></td>
+            <td class="num"><span class="status draft">Draft</span></td>
+          </tr>
+          <tr onclick="location.href='performance-detail.html'">
+            <td><div class="mem"><div class="av c">LC</div><div><b>Le C</b><s>Tester · Core Platform</s></div></div></td>
+            <td><span class="role qa">Tester</span></td>
+            <td><div class="score"><div class="ring" style="--p:88;--c:var(--green)"><span>88</span></div><div><div class="big">88.0</div></div></div></td>
+            <td>
+              <div class="dbar">
+                <div class="dline"><span class="dl">De</span><div class="track"><div class="fill" style="width:86%;background:var(--brand)"></div></div><b>86</b></div>
+                <div class="dline"><span class="dl">Qu</span><div class="track"><div class="fill" style="width:91%;background:var(--green)"></div></div><b>91</b></div>
+                <div class="dline"><span class="dl">Re</span><div class="track"><div class="fill" style="width:84%;background:var(--brand)"></div></div><b>84</b></div>
+                <div class="dline"><span class="dl">Wf</span><div class="track"><div class="fill" style="width:90%;background:var(--purple)"></div></div><b>90</b></div>
+              </div>
+            </td>
+            <td class="num"><span class="trend up">↑ Improving</span></td>
+            <td class="num"><span class="status final">Final</span></td>
+          </tr>
+          <tr onclick="location.href='performance-detail.html'">
+            <td><div class="mem"><div class="av d">PD</div><div><b>Pham D</b><s>Developer · Core Platform</s></div></div></td>
+            <td><span class="role dev">Developer</span></td>
+            <td><div class="score"><div class="ring" style="--p:79;--c:var(--brand)"><span>79</span></div><div><div class="big">79.3</div></div></div></td>
+            <td>
+              <div class="dbar">
+                <div class="dline"><span class="dl">De</span><div class="track"><div class="fill" style="width:80%;background:var(--brand)"></div></div><b>80</b></div>
+                <div class="dline"><span class="dl">Qu</span><div class="track"><div class="fill" style="width:78%;background:var(--amber)"></div></div><b>78</b></div>
+                <div class="dline"><span class="dl">Re</span><div class="track"><div class="fill" style="width:82%;background:var(--brand)"></div></div><b>82</b></div>
+                <div class="dline"><span class="dl">Wf</span><div class="track"><div class="fill" style="width:76%;background:var(--purple)"></div></div><b>76</b></div>
+              </div>
+            </td>
+            <td class="num"><span class="trend flat">→ Stable</span></td>
+            <td class="num"><span class="status review">In Review</span></td>
+          </tr>
+          <tr onclick="location.href='performance-detail.html'">
+            <td><div class="mem"><div class="av e">HM</div><div><b>Hoang M</b><s>Comtor · Cross-project</s></div></div></td>
+            <td><span class="role com">Comtor</span></td>
+            <td><div class="score"><div class="ring" style="--p:84;--c:var(--green)"><span>84</span></div><div><div class="big">84.2</div></div></div></td>
+            <td>
+              <div class="dbar">
+                <div class="dline"><span class="dl">De</span><div class="track"><div class="fill" style="width:83%;background:var(--brand)"></div></div><b>83</b></div>
+                <div class="dline"><span class="dl">Qu</span><div class="track"><div class="fill" style="width:85%;background:var(--green)"></div></div><b>85</b></div>
+                <div class="dline"><span class="dl">Re</span><div class="track"><div class="fill" style="width:88%;background:var(--green)"></div></div><b>88</b></div>
+                <div class="dline"><span class="dl">Wf</span><div class="track"><div class="fill" style="width:80%;background:var(--purple)"></div></div><b>80</b></div>
+              </div>
+            </td>
+            <td class="num"><span class="trend up">↑ Improving</span></td>
+            <td class="num"><span class="status draft">Draft</span></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <div style="font-size:11.5px;color:var(--text-3);margin-top:10px;padding-left:2px">De = Delivery · Qu = Quality · Re = Responsiveness · Wf = Workflow Discipline. Bấm một dòng để xem chi tiết Evidence &amp; AI Analysis.</div>
+  </div>
+</main>
+</body>
+</html>

@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Mock — Task Detail</title>
+<title>Mock — Task Detail (Backlog-style)</title>
 <style>
   :root{
     --bg:#f4f5f7; --surface:#fff; --surface-2:#fafbfc; --border:#e3e6ea; --border-strong:#d0d5db;
@@ -61,75 +61,149 @@
   .pm-div{height:1px;background:var(--border);margin:8px 16px;}
 
   .main{display:flex;flex-direction:column;overflow:hidden;min-width:0;}
-  .dtopbar{display:flex;align-items:center;gap:8px;padding:12px 24px;border-bottom:1px solid var(--border);background:var(--surface);font-size:12.5px;color:var(--text-3);flex-shrink:0;}
-  .dtopbar a{text-decoration:none;color:var(--text-3);} .dtopbar a:hover{color:var(--brand);}
-  .crumb-cur{color:var(--text);font-weight:600;}
   .btn{display:inline-flex;align-items:center;gap:7px;border:1px solid var(--border-strong);background:var(--surface);color:var(--text);padding:7px 13px;border-radius:8px;font-size:12.5px;font-weight:550;cursor:pointer;font-family:inherit;text-decoration:none;}
   .btn:hover{background:var(--surface-2);}
+  .btn.sm{padding:6px 11px;font-size:12px;}
+  .btn.primary{background:var(--brand);border-color:var(--brand);color:#fff;}
+  .btn.primary:hover{filter:brightness(1.06);background:var(--brand);}
+  .btn.ghost{border-color:var(--purple);color:var(--purple);background:var(--purple-weak);}
 
-  .content{overflow-y:auto;padding:24px;display:grid;grid-template-columns:1fr 340px;gap:22px;align-items:start;flex:1;min-width:0;}
+  /* BREADCRUMB / SEARCH-RESULT BAR */
+  .dtopbar{display:flex;align-items:center;gap:10px;padding:10px 24px;border-bottom:1px solid var(--border);background:var(--surface);font-size:12.5px;color:var(--text-3);flex-shrink:0;flex-wrap:wrap;}
+  .dtopbar a{text-decoration:none;color:var(--text-2);}
+  .dtopbar a:hover{color:var(--brand);}
+  .dtopbar .back{font-weight:600;color:var(--text-2);}
+  .dtopbar .sep{color:var(--border-strong);}
+  .dtopbar .nav-issue{color:var(--text-3);}
+  .dtopbar .nav-issue b{color:var(--text-2);font-weight:600;}
 
-  /* Left column */
-  .head-row{display:flex;align-items:flex-start;gap:12px;margin-bottom:14px;}
-  .src-chip{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:600;padding:4px 10px;border-radius:7px;flex-shrink:0;}
+  /* SCROLLABLE BODY */
+  .scroll{overflow-y:auto;flex:1;min-width:0;padding:22px 24px 28px;}
+  .sheet{max-width:none;margin:0;}
+
+  /* ISSUE HEADER */
+  .ihead{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);box-shadow:var(--shadow);padding:18px 20px;margin-bottom:16px;}
+  .ih-top{display:flex;align-items:center;gap:10px;margin-bottom:10px;flex-wrap:wrap;}
+  .itype{font-size:11px;font-weight:700;padding:3px 10px;border-radius:5px;color:#fff;}
+  .itype.bug{background:#e0563f;} .itype.task{background:#3aa76d;} .itype.feat{background:#c9a227;} .itype.other{background:#7d8794;} .itype.parent{background:#5b6bd6;}
+  .ih-key{font-family:var(--mono);font-size:12.5px;color:var(--text-3);font-weight:600;}
+  .src-chip{display:inline-flex;align-items:center;gap:5px;font-size:11px;font-weight:700;padding:3px 9px;border-radius:6px;}
   .src-chip.github{background:#1a1f27;color:#fff;} @media(prefers-color-scheme:dark){.src-chip.github{background:#0d1117;border:1px solid var(--border);}}
-  h1.title{font-size:22px;font-weight:700;letter-spacing:-.4px;line-height:1.3;}
-  .id-line{font-family:var(--mono);font-size:12.5px;color:var(--text-3);margin-top:4px;}
-  .id-line a{color:var(--brand);text-decoration:none;} .id-line a:hover{text-decoration:underline;}
+  .ih-meta{margin-left:auto;display:flex;align-items:center;gap:16px;font-size:12px;color:var(--text-3);}
+  .ih-meta .k{color:var(--text-3);} .ih-meta .v{color:var(--text-2);font-weight:600;margin-left:4px;}
+  .ih-meta .due-v{color:var(--red);font-weight:700;}
+  .status-pill{font-size:11.5px;font-weight:700;padding:4px 13px;border-radius:20px;color:#fff;}
+  .status-pill.prog{background:var(--brand);} .status-pill.open{background:#e0563f;} .status-pill.review{background:var(--amber);} .status-pill.done{background:var(--green);}
 
-  .badges{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0 22px;}
-  .badge{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:600;padding:5px 11px;border-radius:20px;}
-  .badge .lbl{color:var(--text-3);font-weight:500;}
-  .badge.status{background:var(--brand-weak);color:var(--brand);}
-  .badge.prio{background:var(--amber-weak);color:var(--amber);}
-  .badge.due{background:var(--red-weak);color:var(--red);}
-  .badge.plain{background:var(--gray-weak);color:var(--text-2);}
+  h1.title{font-size:22px;font-weight:700;letter-spacing:-.4px;line-height:1.3;margin:6px 0 14px;}
 
-  .card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);box-shadow:var(--shadow);margin-bottom:18px;}
-  .card-h{display:flex;align-items:center;gap:8px;padding:13px 16px;border-bottom:1px solid var(--border);font-size:13px;font-weight:650;}
+  .ih-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap;}
+  .trans-badge{display:none;align-items:center;gap:6px;font-size:11.5px;font-weight:600;color:var(--purple);background:var(--purple-weak);padding:5px 11px;border-radius:20px;}
+  body.translated .trans-badge{display:inline-flex;}
+  /* Nút dịch toàn task: ẩn khi đã dịch (theo yêu cầu) */
+  body.translated #btnTransAll{display:none;}
+
+  /* CARD chung */
+  .card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);box-shadow:var(--shadow);margin-bottom:16px;}
+  .card-h{display:flex;align-items:center;gap:10px;padding:13px 18px;border-bottom:1px solid var(--border);font-size:13px;font-weight:650;}
   .card-h .tag{margin-left:auto;font-size:11px;font-weight:600;color:var(--text-3);}
-  .card-b{padding:16px;}
+  .card-b{padding:16px 18px;}
 
-  .desc{font-size:13.5px;color:var(--text);} .desc p{margin-bottom:10px;}
-  .lang-tabs{display:flex;gap:6px;margin-bottom:12px;}
-  .lang-tab{font-size:12px;font-weight:600;padding:5px 11px;border-radius:7px;background:var(--gray-weak);color:var(--text-2);cursor:pointer;}
-  .lang-tab.on{background:var(--purple-weak);color:var(--purple);}
-  .tr-note{font-size:11.5px;color:var(--text-3);margin-top:10px;display:flex;align-items:center;gap:6px;}
+  /* AUTHOR + DESC */
+  .author{display:flex;align-items:flex-start;gap:12px;}
+  .author .av{width:38px;height:38px;border-radius:50%;background:var(--purple);color:#fff;display:grid;place-items:center;font-size:12px;font-weight:700;flex-shrink:0;}
+  .author .who{flex:1;min-width:0;}
+  .author .nm{font-weight:650;font-size:13.5px;}
+  .author .when{font-size:11.5px;color:var(--text-3);}
+  .author .a-side{display:flex;gap:8px;align-items:center;}
+  .mini-btn{font-size:11.5px;font-weight:600;color:var(--text-2);border:1px solid var(--border-strong);background:var(--surface);border-radius:20px;padding:4px 11px;cursor:pointer;}
+  .mini-btn:hover{border-color:var(--brand);color:var(--brand);}
+  .desc{font-size:13.5px;color:var(--text);margin-top:12px;} .desc p{margin-bottom:10px;} .desc p:last-child{margin-bottom:0;}
+  .ja{font-feature-settings:normal;}
+  .tr-note{font-size:11.5px;color:var(--text-3);margin-top:14px;padding-top:12px;border-top:1px solid var(--border);display:flex;align-items:center;gap:6px;flex-wrap:wrap;}
 
-  /* Timeline */
-  .tl{position:relative;padding-left:6px;}
-  .tl-item{display:flex;gap:12px;padding-bottom:16px;position:relative;}
-  .tl-item:last-child{padding-bottom:0;}
-  .tl-item::before{content:"";position:absolute;left:8px;top:20px;bottom:-4px;width:2px;background:var(--border);}
-  .tl-item:last-child::before{display:none;}
-  .tl-dot{width:18px;height:18px;border-radius:50%;background:var(--surface);border:2px solid var(--border-strong);flex-shrink:0;display:grid;place-items:center;font-size:9px;z-index:1;}
-  .tl-dot.g{border-color:var(--green);color:var(--green);} .tl-dot.b{border-color:var(--brand);color:var(--brand);} .tl-dot.a{border-color:var(--amber);color:var(--amber);}
-  .tl-main{flex:1;} .tl-main .t{font-size:13px;font-weight:550;} .tl-main .m{font-size:11.5px;color:var(--text-3);margin-top:1px;}
-  .tl-main .payload{font-family:var(--mono);font-size:11.5px;color:var(--text-2);background:var(--surface-2);border:1px solid var(--border);border-radius:6px;padding:5px 9px;margin-top:5px;display:inline-block;}
+  /* PROPERTY GRID */
+  .propgrid{display:grid;grid-template-columns:1fr 1fr;gap:0 40px;}
+  .prop{display:flex;justify-content:space-between;gap:12px;padding:11px 0;border-bottom:1px solid var(--border);font-size:13px;}
+  .prop .k{color:var(--text-3);flex-shrink:0;} .prop .v{font-weight:600;text-align:right;}
+  .prop .v.link{color:var(--brand);}
+  .prop .v .who-in{display:inline-flex;align-items:center;gap:7px;}
+  .av-sm{width:22px;height:22px;border-radius:50%;background:var(--brand);color:#fff;display:inline-grid;place-items:center;font-size:9.5px;font-weight:700;}
+  .prio{font-weight:800;} .prio.high{color:var(--red);} .prio.mid{color:var(--text-3);} .prio.low{color:var(--brand);}
+  .collapse-row{display:flex;justify-content:center;padding-top:10px;color:var(--text-3);font-size:16px;cursor:pointer;}
 
-  /* Right column */
-  .side-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);box-shadow:var(--shadow);margin-bottom:16px;}
-  .side-h{padding:12px 15px;border-bottom:1px solid var(--border);font-size:12px;font-weight:650;text-transform:uppercase;letter-spacing:.4px;color:var(--text-3);display:flex;align-items:center;gap:7px;}
-  .side-b{padding:6px 15px 12px;}
-  .meta-row{display:flex;justify-content:space-between;gap:12px;padding:9px 0;border-bottom:1px solid var(--border);font-size:12.5px;}
-  .meta-row:last-child{border-bottom:none;}
-  .meta-row .k{color:var(--text-3);flex-shrink:0;} .meta-row .v{text-align:right;font-weight:550;}
-  .meta-row .v.mono{font-family:var(--mono);font-size:11.5px;}
-  .meta-row .v a{color:var(--brand);text-decoration:none;} .meta-row .v a:hover{text-decoration:underline;}
+  /* SUBTASKING */
+  .subtab{display:inline-flex;align-items:center;gap:7px;font-size:12.5px;font-weight:650;color:var(--green);border-bottom:2px solid var(--green);padding:4px 2px 8px;}
+  .sub-empty{text-align:center;color:var(--text-3);font-size:12.5px;padding:22px 0;}
 
-  /* Mapping trace */
-  .map-row{display:grid;grid-template-columns:1fr auto 1fr;gap:8px;align-items:center;padding:9px 0;border-bottom:1px solid var(--border);font-size:12px;}
-  .map-row:last-child{border-bottom:none;}
-  .map-raw{font-family:var(--mono);font-size:11.5px;color:var(--text-2);background:var(--surface-2);border:1px solid var(--border);border-radius:5px;padding:3px 7px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
-  .map-arrow{color:var(--text-3);font-size:13px;}
-  .map-canon{font-weight:600;}
-  .map-field{grid-column:1/-1;font-size:11px;color:var(--text-3);text-transform:uppercase;letter-spacing:.3px;font-weight:600;margin-top:8px;margin-bottom:-2px;}
-  .warn-note{display:flex;gap:8px;font-size:11.5px;color:var(--amber);background:var(--amber-weak);padding:9px 11px;border-radius:8px;margin:10px 15px 14px;}
+  /* COMMENTS */
+  .cmt-head{display:flex;align-items:center;gap:12px;margin:22px 0 12px;}
+  .cmt-head h3{font-size:15px;font-weight:700;} .cmt-head .n{color:var(--text-3);font-weight:600;}
+  .cmt-view{margin-left:auto;display:flex;align-items:center;gap:6px;font-size:12px;color:var(--text-3);}
+  .cmt-view .seg{display:inline-flex;border:1px solid var(--border-strong);border-radius:7px;overflow:hidden;}
+  .cmt-view .seg span{padding:4px 10px;font-size:11.5px;font-weight:600;cursor:pointer;color:var(--text-2);}
+  .cmt-view .seg span.on{background:var(--green);color:#fff;}
+  .cmt{display:flex;gap:12px;padding:16px 0;border-bottom:1px solid var(--border);}
+  .cmt:last-child{border-bottom:none;}
+  .cmt .av{width:34px;height:34px;border-radius:50%;color:#fff;display:grid;place-items:center;font-size:11px;font-weight:700;flex-shrink:0;}
+  .cmt .body{flex:1;min-width:0;}
+  .cmt .cnm{font-weight:650;font-size:13px;} .cmt .cwhen{font-size:11.5px;color:var(--text-3);margin-left:6px;}
+  .cmt .ctext{font-size:13px;margin-top:6px;color:var(--text);}
+  .cmt .change{font-size:12.5px;color:var(--text-2);display:flex;align-items:center;gap:7px;margin-top:4px;}
+  .cmt .change .dot{color:var(--text-3);}
+  .cmt .chg-old{color:var(--text-3);} .cmt .chg-arrow{color:var(--text-3);}
+  .cmt .cside{display:flex;gap:6px;align-items:flex-start;flex-shrink:0;}
+  .cmt .star{font-size:11.5px;color:var(--text-3);border:1px solid var(--border-strong);border-radius:20px;padding:3px 9px;cursor:pointer;}
+  /* Comment dịch (post mới) */
+  .cmt.cmt-translated{background:var(--surface-2);border-left:2px solid var(--purple);border-radius:8px;padding-left:12px;padding-right:12px;}
+  .cmt-translated .av{background:var(--purple)!important;}
+  .cmt-lang{font-size:10.5px;font-weight:700;color:var(--purple);background:var(--purple-weak);padding:1px 8px;border-radius:20px;margin-left:6px;}
+  .cbtn-trans{border-color:var(--purple)!important;color:var(--purple)!important;background:var(--purple-weak)!important;}
+  .cbtn-trans[disabled]{border-color:var(--border-strong)!important;color:var(--green)!important;background:var(--green-weak)!important;cursor:default;}
 
-  .raw-btn{display:flex;align-items:center;gap:8px;width:calc(100% - 30px);margin:0 15px 14px;justify-content:center;padding:9px;border:1px dashed var(--border-strong);border-radius:8px;background:var(--surface-2);color:var(--text-2);font-size:12px;font-weight:550;cursor:pointer;font-family:inherit;}
-  .raw-btn:hover{border-color:var(--brand);color:var(--brand);}
+  /* KHỐI BẢN DỊCH MÔ TẢ (post xuống dưới gốc) */
+  .tr-block{margin-top:14px;border:1px dashed var(--purple);background:var(--purple-weak);border-radius:var(--radius);padding:14px 16px;}
+  .tr-block.verified{border-style:solid;border-color:var(--green);background:var(--green-weak);}
+  .tr-block .tr-b-head{display:flex;align-items:center;gap:10px;font-size:11.5px;font-weight:700;color:var(--purple);margin-bottom:10px;flex-wrap:wrap;}
+  .tr-block.verified .tr-b-head{color:var(--green);}
+  .tr-actions{margin-left:auto;display:flex;align-items:center;gap:7px;}
+  .tr-body{font-size:13.5px;color:var(--text);}
+  .tr-body p{margin-bottom:10px;} .tr-body p:last-child{margin-bottom:0;}
+  .tr-body[contenteditable="true"]{outline:2px solid var(--brand);border-radius:6px;padding:8px;background:var(--surface);}
+  .tr-badge-verified{display:inline-flex;align-items:center;gap:5px;font-size:11px;font-weight:700;color:var(--green);}
+  .tr-block.synced{opacity:.92;}
+  .tr-block.synced .tr-b-head::after{content:"· ✓ đã đồng bộ";color:var(--green);font-weight:700;}
+  .edit-note{display:none;margin-top:10px;font-size:11px;color:var(--purple);align-items:center;gap:5px;}
+  .tr-block.edited .edit-note{display:flex;}
+  /* Khối dịch nằm trong comment: gọn hơn, lề trái */
+  .cmt-translated .tr-block{margin-top:8px;padding:10px 12px;}
+  .title-vi{font-size:15px;font-weight:600;color:var(--text-2);margin:-8px 0 14px;display:flex;align-items:flex-start;gap:8px;}
+  .title-vi .tag{font-size:10px;font-weight:700;color:var(--purple);background:var(--purple-weak);padding:1px 8px;border-radius:20px;flex-shrink:0;margin-top:3px;}
 
-  @media (max-width:980px){ .content{grid-template-columns:1fr;} }
+  /* TÀI LIỆU ĐÍNH KÈM */
+  .att{display:flex;align-items:center;gap:12px;padding:11px 12px;border:1px solid var(--border);border-radius:9px;background:var(--surface-2);margin-bottom:10px;flex-wrap:wrap;}
+  .att:last-child{margin-bottom:0;}
+  .att .fic{width:34px;height:34px;border-radius:7px;display:grid;place-items:center;font-size:16px;color:#fff;flex-shrink:0;}
+  .att .fic.xls{background:#1f9d55;} .att .fic.doc{background:#2b6fd6;} .att .fic.md{background:#7a5bf0;} .att .fic.txt{background:#7d8794;}
+  .att .fmeta{min-width:0;}
+  .att .fname{font-size:13px;font-weight:600;} .att .fsize{font-size:11px;color:var(--text-3);}
+  .att .fact{margin-left:auto;display:flex;align-items:center;gap:7px;flex-wrap:wrap;}
+  .att-cmt{background:var(--surface);}
+  /* Trạng thái file sau khi dịch — đường dẫn + tiến trình */
+  .fpath{width:100%;display:none;margin-top:2px;align-items:center;gap:8px;font-size:11.5px;color:var(--text-2);background:var(--purple-weak);border:1px dashed var(--purple);border-radius:8px;padding:8px 10px;flex-wrap:wrap;}
+  .att.translated .fpath{display:flex;}
+  .fpath code{font-family:var(--mono);font-size:11px;color:var(--purple);background:transparent;}
+  .fpath .fp-open{cursor:pointer;color:var(--text-2);border:1px solid var(--border-strong);border-radius:6px;padding:2px 7px;font-size:12px;}
+  .fpath .fp-open:hover{border-color:var(--brand);color:var(--brand);}
+  .btn.done-state{border-color:var(--border-strong)!important;color:var(--green)!important;background:var(--green-weak)!important;cursor:default;}
+
+  /* FOOTER COMMENT INPUT */
+  .cmt-foot{display:flex;align-items:center;gap:10px;padding:12px 24px;border-top:1px solid var(--border);background:var(--surface);flex-shrink:0;}
+  .cmt-foot .clip{width:34px;height:34px;border-radius:8px;display:grid;place-items:center;color:var(--text-3);cursor:pointer;font-size:15px;}
+  .cmt-foot input{flex:1;font-size:13px;padding:9px 13px;border:1px solid var(--border-strong);border-radius:8px;background:var(--surface-2);color:var(--text);}
+  .cmt-foot input::placeholder{color:var(--text-3);}
+
+  @media (max-width:820px){ .propgrid{grid-template-columns:1fr;gap:0;} .ih-meta{margin-left:0;width:100%;} }
 </style>
 </head>
 <body>
@@ -138,6 +212,7 @@
   <div class="glogo">T</div>
   <a class="gl on" href="dashboard.html">Dashboard</a>
   <a class="gl" href="reminder.html">Reminders</a>
+  <a class="gl" href="performance.html">Performance</a>
   <a class="gl" href="translation.html">Translation</a>
   <a class="gl" href="index.html">Connectors</a>
   <input class="gsearch" placeholder="🔍 Tìm trong Space…">
@@ -150,7 +225,7 @@
 <!-- PROJECT HEADER BAR -->
 <div class="pbar">
   <div class="pico">CO</div>
-  <div><span class="pname">Core Platform</span> <span class="pkey">(CORE)</span></div>
+  <div><span class="pname">Core Platform</span> <span class="pkey">· GitHub · saishunkan/core</span></div>
   <div class="spacer"></div>
   <div class="members">
     <div class="m" style="background:#3b6fe0">NA</div>
@@ -165,9 +240,10 @@
 <div class="wrap">
   <!-- PROJECT MENU -->
   <nav class="pmenu">
-    <a class="pm-add" href="#">＋ Add Task</a>
+    <a class="pm-add" href="#" onclick="return false">＋ Add Task</a>
     <a class="pm-item" href="project-home.html"><span class="ic">🏠</span> Home</a>
-    <a class="pm-item active" href="project-home.html"><span class="ic">📋</span> Tasks <span class="c">45</span></a>
+    <a class="pm-item active" href="task-list.html"><span class="ic">📋</span> Tasks <span class="c">45</span></a>
+    <a class="pm-item" href="board.html"><span class="ic">📊</span> Board</a>
     <div class="pm-div"></div>
     <a class="pm-item" href="project-home.html"><span class="ic">⏰</span> Reminders</a>
     <a class="pm-item" href="project-home.html"><span class="ic">🌐</span> Translation</a>
@@ -178,123 +254,419 @@
 
   <!-- MAIN -->
   <main class="main">
+    <!-- BREADCRUMB / SEARCH RESULT NAV -->
     <div class="dtopbar">
-      <a href="project-home.html">Tasks</a><span>›</span><span class="crumb-cur">#318</span>
-      <div class="spacer"></div>
-      <a class="btn" href="project-home.html">← Về danh sách Tasks</a>
+      <a class="back" href="task-list.html">↩ Về danh sách kết quả (12 / 45)</a>
+      <span class="sep">|</span>
+      <a class="nav-issue" href="task-detail.html">‹ <b>#307</b> Fix duplicate task on incremental re-sync</a>
+      <a class="nav-issue" href="task-detail.html"><b>#324</b> Add rate-limit backoff ›</a>
     </div>
 
-    <div class="content">
-      <!-- LEFT -->
-      <div class="col-main">
-        <div class="head-row">
-          <span class="src-chip github">GH GitHub</span>
-        </div>
-        <h1 class="title">Login screen crashes when refresh token expires mid-session</h1>
-        <div class="id-line">saishunkan/core#318 · <a href="#" onclick="return false">Mở trên GitHub ↗</a></div>
+    <!-- SCROLLABLE CONTENT -->
+    <div class="scroll">
+      <div class="sheet">
 
-        <div class="badges">
-          <span class="badge status"><span class="lbl">Status</span> In Progress</span>
-          <span class="badge prio"><span class="lbl">Priority</span> High</span>
-          <span class="badge due"><span class="lbl">Due</span> 2026-07-16 (còn 1 ngày)</span>
-          <span class="badge plain"><span class="lbl">Assignee</span> Nguyen V. A</span>
-          <span class="badge plain"><span class="lbl">Project</span> Core Platform</span>
+        <!-- ISSUE HEADER -->
+        <div class="ihead">
+          <div class="ih-top">
+            <span class="itype bug">Bug</span>
+            <span class="ih-key">#318</span>
+            <span class="src-chip github">GH GitHub</span>
+            <div class="ih-meta">
+              <span><span class="k">Start:</span><span class="v">14/07/2026</span></span>
+              <span><span class="k">Due:</span><span class="due-v">16/07/2026 🔥</span></span>
+              <span class="status-pill prog">In Progress</span>
+            </div>
+          </div>
+
+          <h1 class="title"><span id="titleOrig" class="ja">セッション中にリフレッシュトークンが失効するとログイン画面がクラッシュする</span></h1>
+          <div class="title-vi" id="titleVi" hidden><span class="tag">🌐 JA → VI</span><span>Màn hình login bị crash khi refresh token hết hạn giữa phiên</span></div>
+
+          <div class="ih-actions">
+            <button class="btn primary" id="btnTransAll" onclick="transAll()">🌐 Dịch toàn bộ task</button>
+            <span class="trans-badge">🌐 Đã dịch JA → VI</span>
+            <a class="btn sm ghost" href="ai-execute.html" title="Để AI cục bộ hiện thực issue này rồi tạo PR vào develop">🤖 AI Execute</a>
+            <div class="spacer"></div>
+            <button class="btn sm ghost" id="btnSyncAll" onclick="syncAll()" disabled title="Cần verify tất cả bản dịch trước khi đồng bộ">🔄 Đồng bộ tất cả</button>
+            <button class="btn sm">👁 Watch</button>
+            <button class="btn sm">✏ Edit</button>
+            <button class="btn sm">⋯</button>
+          </div>
         </div>
 
-        <!-- Description with translation -->
+        <!-- DESCRIPTION -->
         <div class="card">
-          <div class="card-h">📝 Mô tả <span class="tag">nội dung gốc + bản dịch</span></div>
+          <div class="card-h">📝 Mô tả <span class="tag">nguồn: tiếng Nhật (gốc)</span></div>
           <div class="card-b">
-            <div class="lang-tabs">
-              <span class="lang-tab" onclick="setLang(this,'en')">EN (gốc)</span>
-              <span class="lang-tab on" onclick="setLang(this,'vi')">VI (dịch)</span>
-              <span class="lang-tab" onclick="setLang(this,'ja')">JA</span>
+            <div class="author">
+              <div class="av" style="background:#3b6fe0">NA</div>
+              <div class="who">
+                <div class="nm">Nguyen V. A <span class="cwhen">· Tạo lúc 14/07/2026 15:40</span></div>
+                <!-- Bản gốc tiếng Nhật — LUÔN hiển thị, không bị đè -->
+                <div class="desc ja" id="descOrig">
+                  <p>セッション中にリフレッシュトークンが失効すると、サインイン画面へリダイレクトされず、ログイン画面がクラッシュします。</p>
+                  <p>再現手順:（1）サインイン、（2）トークン失効までアイドル状態、（3）任意の操作を実行 → アプリがクラッシュ。</p>
+                  <p>期待動作: トークン失効時はログイン画面へ安全にリダイレクトすること。</p>
+                </div>
+
+                <!-- KHỐI BẢN DỊCH (post xuống dưới gốc khi bấm Dịch toàn bộ) -->
+                <div class="tr-block" id="descTransBlock" hidden>
+                  <div class="tr-b-head">
+                    <span>🌐 Bản dịch (VI) · JA → VI · Translation Service</span>
+                    <div class="tr-actions">
+                      <button class="btn sm" onclick="editTrans(this)">✎ Sửa nội dung</button>
+                      <button class="btn sm primary" onclick="verifyTrans(this)">✓ Verify bản dịch</button>
+                    </div>
+                  </div>
+                  <div class="tr-body">
+                    <p>Khi refresh token hết hạn giữa phiên làm việc, màn hình login bị crash thay vì điều hướng người dùng về trang đăng nhập.</p>
+                    <p>Các bước tái hiện: (1) đăng nhập, (2) để idle tới khi token hết hạn, (3) thao tác bất kỳ → app crash.</p>
+                    <p>Kỳ vọng: khi token hết hạn phải điều hướng an toàn về màn hình đăng nhập.</p>
+                  </div>
+                  <div class="edit-note">✎ Bản dịch đã được người dùng chỉnh — sẽ được giữ (no-overwrite)</div>
+                </div>
+              </div>
+              <div class="a-side">
+                <span class="mini-btn">❞ Quote</span>
+                <span class="mini-btn">⭐ 0</span>
+              </div>
             </div>
-            <div class="desc" id="descVi">
-              <p>Khi refresh token hết hạn giữa phiên làm việc, màn hình login bị crash thay vì điều hướng người dùng về trang đăng nhập.</p>
-              <p>Các bước tái hiện: (1) đăng nhập, (2) để idle tới khi token hết hạn, (3) thao tác bất kỳ → app crash.</p>
-            </div>
-            <div class="desc" id="descEn" style="display:none">
-              <p>When the refresh token expires mid-session, the login screen crashes instead of redirecting the user back to the sign-in page.</p>
-              <p>Steps to reproduce: (1) sign in, (2) idle until token expiry, (3) perform any action → app crashes.</p>
-            </div>
-            <div class="desc" id="descJa" style="display:none">
-              <p>リフレッシュトークンがセッション中に失効すると、サインイン画面にリダイレクトされず、ログイン画面がクラッシュする。</p>
-            </div>
-            <div class="tr-note">🌐 Dịch bởi <b>&nbsp;Translation Service</b>&nbsp; · content-hash khớp, dùng cache · bản người sửa được giữ (no-overwrite)</div>
+            <div class="tr-note">🌐 <b>Translation Service</b> · JA → VI · content-hash khớp → dùng cache · bản gốc không bị ghi đè (no-overwrite)</div>
           </div>
         </div>
 
-        <!-- History snapshot -->
+        <!-- ATTACHMENTS (của task) -->
         <div class="card">
-          <div class="card-h">🕓 History snapshot <span class="tag">dựng từ task_event (append-only)</span></div>
+          <div class="card-h">📎 Tài liệu đính kèm <span class="tag">2 file</span></div>
           <div class="card-b">
-            <div class="tl">
-              <div class="tl-item"><div class="tl-dot b">●</div><div class="tl-main"><div class="t">Status: Open → In Progress</div><div class="m">bởi Nguyen V. A · 09:41 hôm nay · qua incremental sync</div><div class="payload">task_event #4821 · type=status_change</div></div></div>
-              <div class="tl-item"><div class="tl-dot a">●</div><div class="tl-main"><div class="t">Assignee: (none) → Nguyen V. A</div><div class="m">bởi Tran T. B · hôm qua 16:10</div></div></div>
-              <div class="tl-item"><div class="tl-dot g">●</div><div class="tl-main"><div class="t">Due date đặt: 2026-07-16</div><div class="m">Projects v2 custom field · hôm qua 15:58</div></div></div>
-              <div class="tl-item"><div class="tl-dot">●</div><div class="tl-main"><div class="t">Task được tạo</div><div class="m">import initial sync · hôm qua 15:40</div><div class="payload">task_event #4790 · type=created</div></div></div>
+            <!-- file 1: Excel -->
+            <div class="att" id="fA">
+              <div class="fic xls">📊</div>
+              <div class="fmeta">
+                <div class="fname">crash-repro-steps.xlsx</div>
+                <div class="fsize">Excel · 24 KB · nguồn: JA</div>
+              </div>
+              <div class="fact" data-fact>
+                <button class="btn sm cbtn-trans" onclick="transFile('fA')">🌐 Dịch tài liệu</button>
+                <a class="btn sm" href="#" onclick="return false">⬇ Tải</a>
+              </div>
+              <div class="fpath">
+                🌐 Đã dịch JA → VI → <code>/translated/crash-repro-steps_vi.xlsx</code>
+                <span class="fp-open" title="Mở thư mục chứa file" onclick="return false">📂</span>
+              </div>
+            </div>
+            <!-- file 2: Markdown -->
+            <div class="att" id="fB">
+              <div class="fic md">📝</div>
+              <div class="fmeta">
+                <div class="fname">investigation-notes.md</div>
+                <div class="fsize">Markdown · 8 KB · nguồn: JA</div>
+              </div>
+              <div class="fact" data-fact>
+                <button class="btn sm cbtn-trans" onclick="transFile('fB')">🌐 Dịch tài liệu</button>
+                <a class="btn sm" href="#" onclick="return false">⬇ Tải</a>
+              </div>
+              <div class="fpath">
+                🌐 Đã dịch JA → VI → <code>/translated/investigation-notes_vi.md</code>
+                <span class="fp-open" title="Mở thư mục chứa file" onclick="return false">📂</span>
+              </div>
             </div>
           </div>
         </div>
+
+        <!-- PROPERTIES -->
+        <div class="card">
+          <div class="card-h">🧾 Thuộc tính</div>
+          <div class="card-b">
+            <div class="propgrid">
+              <!-- cột trái -->
+              <div class="prop"><span class="k">Ưu tiên</span><span class="v"><span class="prio high">↑ High</span></span></div>
+              <div class="prop"><span class="k">Người phụ trách</span><span class="v"><span class="who-in"><span class="av-sm" style="background:#3b6fe0">NA</span> Nguyen V. A</span></span></div>
+              <div class="prop"><span class="k">Category</span><span class="v link">Auth</span></div>
+              <div class="prop"><span class="k">Milestone</span><span class="v" style="color:var(--text-3);font-weight:400">—</span></div>
+              <div class="prop"><span class="k">Version</span><span class="v">Ver2</span></div>
+              <div class="prop"><span class="k">Actual Hours</span><span class="v">5</span></div>
+              <div class="prop"><span class="k">Estimated Hours</span><span class="v">8</span></div>
+              <div class="prop"><span class="k">Resolution</span><span class="v" style="color:var(--text-3);font-weight:400">—</span></div>
+            </div>
+            <div class="collapse-row" title="Thu gọn (demo)">⌄</div>
+          </div>
+        </div>
+
+        <!-- SUBTASKING -->
+        <div class="card">
+          <div class="card-h" style="justify-content:space-between">
+            <span class="subtab">🧩 Subtasking</span>
+            <button class="btn sm">＋ Add child issue</button>
+          </div>
+          <div class="card-b">
+            <div class="sub-empty">Chưa có subtask nào cho issue này.</div>
+          </div>
+        </div>
+
+        <!-- COMMENTS -->
+        <div class="cmt-head">
+          <h3>Bình luận <span class="n">(5)</span></h3>
+          <div class="cmt-view">
+            View:
+            <span class="seg"><span class="on" onclick="cmtView(this)">Tất cả</span><span onclick="cmtView(this)">Chỉ bình luận</span></span>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-b" style="padding-top:2px;padding-bottom:2px">
+            <!-- comment 1: system change -->
+            <div class="cmt">
+              <div class="av" style="background:#3b6fe0">NA</div>
+              <div class="body">
+                <div><span class="cnm">Nguyen V. A</span><span class="cwhen">14/07/2026 15:59</span></div>
+                <div class="change"><span class="dot">○</span> Start date: <span class="chg-old">01/07</span> <span class="chg-arrow">→</span> 06/07</div>
+                <div class="change"><span class="dot">○</span> Due date: <span class="chg-old">03/07</span> <span class="chg-arrow">→</span> 08/07</div>
+              </div>
+              <div class="cside"><span class="star">⭐ 0</span><span class="star">⋯</span></div>
+            </div>
+
+            <!-- comment 2: VI + file đính kèm -->
+            <div class="cmt" id="c2" data-lang="vi">
+              <div class="av" style="background:#1f9d55">TB</div>
+              <div class="body">
+                <div><span class="cnm">Tran T. B</span><span class="cwhen">15/07/2026 08:59</span></div>
+                <div class="ctext">Đã reproduce được trên bản staging. Nghi ngờ liên quan tới việc interceptor không bắt lỗi 401 khi refresh. Chi tiết log mình để trong file đính kèm.</div>
+                <!-- file đính kèm trong comment -->
+                <div class="att att-cmt" id="fC">
+                  <div class="fic doc">📄</div>
+                  <div class="fmeta">
+                    <div class="fname">401-handling-analysis.docx</div>
+                    <div class="fsize">Word · 42 KB · nguồn: VI</div>
+                  </div>
+                  <div class="fact" data-fact>
+                    <button class="btn sm cbtn-trans" onclick="transFile('fC')">🌐 Dịch tài liệu</button>
+                    <a class="btn sm" href="#" onclick="return false">⬇ Tải</a>
+                  </div>
+                  <div class="fpath">
+                    🌐 Đã dịch VI → JA → <code>/translated/401-handling-analysis_ja.docx</code>
+                    <span class="fp-open" title="Mở thư mục chứa file" onclick="return false">📂</span>
+                  </div>
+                </div>
+              </div>
+              <div class="cside">
+                <button class="btn sm cbtn-trans" onclick="transComment('c2')">🌐 Dịch</button>
+                <span class="star">⭐ 1</span>
+              </div>
+            </div>
+
+            <!-- comment 3: JA original -->
+            <div class="cmt" id="c3" data-lang="ja">
+              <div class="av" style="background:#c47f16">LC</div>
+              <div class="body">
+                <div><span class="cnm">佐藤 太郎 (Sato)</span><span class="cwhen">15/07/2026 10:02</span></div>
+                <div class="ctext ja">再現ありがとうございます。401 のハンドリングを確認します。修正 PR を今日中に出します。</div>
+              </div>
+              <div class="cside">
+                <button class="btn sm cbtn-trans" onclick="transComment('c3')">🌐 Dịch</button>
+                <span class="star">⭐ 0</span>
+              </div>
+            </div>
+
+            <!-- comment 4 -->
+            <div class="cmt">
+              <div class="av" style="background:#3b6fe0">NA</div>
+              <div class="body">
+                <div><span class="cnm">Nguyen V. A</span><span class="cwhen">15/07/2026 14:09</span></div>
+                <div class="change"><span class="dot">○</span> Status: <span class="chg-old">Open</span> <span class="chg-arrow">→</span> In Progress</div>
+              </div>
+              <div class="cside"><span class="star">⭐ 0</span><span class="star">⋯</span></div>
+            </div>
+
+            <!-- comment 5: LAST — do người Việt viết -->
+            <div class="cmt" id="c5" data-lang="vi">
+              <div class="av" style="background:#1f9d55">TB</div>
+              <div class="body">
+                <div><span class="cnm">Tran T. B</span><span class="cwhen">15/07/2026 16:12</span></div>
+                <div class="ctext">Mình đã đẩy fix lên nhánh <code>bugfix/318-token-refresh</code>, nhờ anh Sato review giúp trước khi merge nhé. Cảm ơn anh!</div>
+              </div>
+              <div class="cside">
+                <button class="btn sm cbtn-trans" onclick="transComment('c5')">🌐 Dịch</button>
+                <span class="star">⭐ 0</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
       </div>
+    </div>
 
-      <!-- RIGHT -->
-      <div class="col-side">
-        <!-- TaskSource -->
-        <div class="side-card">
-          <div class="side-h">🔗 Nguồn đồng bộ (TaskSource)</div>
-          <div class="side-b">
-            <div class="meta-row"><span class="k">Source</span><span class="v">GitHub</span></div>
-            <div class="meta-row"><span class="k">External ID</span><span class="v mono">issue/318</span></div>
-            <div class="meta-row"><span class="k">Container key</span><span class="v mono">saishunkan/core</span></div>
-            <div class="meta-row"><span class="k">External URL</span><span class="v"><a href="#" onclick="return false">github.com/…/318 ↗</a></span></div>
-            <div class="meta-row"><span class="k">Revision</span><span class="v mono">v12</span></div>
-            <div class="meta-row"><span class="k">Đồng bộ gần nhất</span><span class="v">2 phút trước</span></div>
-            <div class="meta-row"><span class="k">Watermark</span><span class="v mono">09:42:11Z</span></div>
-          </div>
-          <button class="raw-btn">{ } Xem raw JSON đã lưu</button>
-        </div>
-
-        <!-- Mapping trace -->
-        <div class="side-card">
-          <div class="side-h">🔀 Mapping trace (raw → canonical)</div>
-          <div class="side-b">
-            <div class="map-field">Status</div>
-            <div class="map-row"><span class="map-raw">"in progress"</span><span class="map-arrow">→</span><span class="map-canon">In Progress</span></div>
-            <div class="map-field">Priority</div>
-            <div class="map-row"><span class="map-raw">field "High"</span><span class="map-arrow">→</span><span class="map-canon">High</span></div>
-            <div class="map-field">Due date</div>
-            <div class="map-row"><span class="map-raw">2026-07-16 (JST)</span><span class="map-arrow">→</span><span class="map-canon mono">…T15:00Z</span></div>
-            <div class="map-field">Assignee</div>
-            <div class="map-row"><span class="map-raw">gh:nguyenva</span><span class="map-arrow">→</span><span class="map-canon">Nguyen V. A</span></div>
-          </div>
-          <div class="warn-note">⚠ <span><b>Complexity / Role</b> = UNDERIVABLE từ GitHub → để null, không suy đoán (Phase 4 mới bổ sung).</span></div>
-        </div>
-
-        <!-- Identity -->
-        <div class="side-card">
-          <div class="side-h">👤 Identity federation</div>
-          <div class="side-b">
-            <div class="meta-row"><span class="k">Member</span><span class="v">Nguyen V. A</span></div>
-            <div class="meta-row"><span class="k">GitHub</span><span class="v mono">gh:nguyenva</span></div>
-            <div class="meta-row"><span class="k">Backlog</span><span class="v mono">bl:nguyen.va</span></div>
-            <div class="meta-row"><span class="k">Match</span><span class="v" style="color:var(--green)">confirmed</span></div>
-          </div>
-        </div>
-      </div>
+    <!-- FOOTER: comment input -->
+    <div class="cmt-foot">
+      <span class="clip">📎</span>
+      <input placeholder="Viết bình luận, dùng @mention để nhắc đồng nghiệp…">
+      <button class="btn">✎ Đổi trạng thái</button>
     </div>
   </main>
 </div>
 
 <script>
-  function setLang(el,l){
-    document.querySelectorAll('.lang-tab').forEach(t=>t.classList.remove('on'));
-    el.classList.add('on');
-    document.getElementById('descVi').style.display = l==='vi'?'block':'none';
-    document.getElementById('descEn').style.display = l==='en'?'block':'none';
-    document.getElementById('descJa').style.display = l==='ja'?'block':'none';
+  var $ = function(id){ return document.getElementById(id); };
+
+  /* Mọi khối bản dịch (mô tả + comment dịch) dùng chung class .tr-block.
+     Mỗi khối có hàng nút .tr-actions với Sửa/Verify. syncAll() ở header chỉ
+     bật khi TẤT CẢ .tr-block đang hiển thị đều đã verified. */
+
+  /* ── SỬA NỘI DUNG (inline, no-overwrite) — dùng chung mọi .tr-block ── */
+  function editTrans(btn){
+    var block = btn.closest('.tr-block');
+    var body = block.querySelector('.tr-body');
+    body.dataset.orig = body.innerHTML;
+    body.contentEditable = 'true';
+    body.focus();
+    block.classList.add('editing');
+    block.querySelector('.tr-actions').innerHTML =
+      '<button class="btn sm primary" onclick="saveTrans(this)">💾 Lưu</button>' +
+      '<button class="btn sm" onclick="cancelTrans(this)">✕ Huỷ</button>';
   }
+  function saveTrans(btn){
+    var block = btn.closest('.tr-block');
+    var body = block.querySelector('.tr-body');
+    body.contentEditable = 'false';
+    delete body.dataset.orig;
+    block.classList.remove('editing');
+    block.classList.add('edited');
+    block.classList.remove('verified');   // sửa lại thì cần verify lại
+    renderActions(block);
+    refreshSyncAll();
+  }
+  function cancelTrans(btn){
+    var block = btn.closest('.tr-block');
+    var body = block.querySelector('.tr-body');
+    if (body.dataset.orig != null) body.innerHTML = body.dataset.orig;
+    body.contentEditable = 'false';
+    delete body.dataset.orig;
+    block.classList.remove('editing');
+    renderActions(block);
+  }
+
+  /* ── VERIFY một khối ── */
+  function verifyTrans(btn){
+    var block = btn.closest('.tr-block');
+    block.classList.add('verified');
+    renderActions(block);
+    refreshSyncAll();
+  }
+
+  /* dựng lại hàng nút theo trạng thái khối (verified hay chưa) */
+  function renderActions(block){
+    var verified = block.classList.contains('verified');
+    block.querySelector('.tr-actions').innerHTML =
+      '<button class="btn sm" onclick="editTrans(this)">✎ Sửa nội dung</button>' +
+      (verified
+        ? '<span class="tr-badge-verified">✓ Đã verify</span>'
+        : '<button class="btn sm primary" onclick="verifyTrans(this)">✓ Verify bản dịch</button>');
+  }
+
+  /* ── ĐỒNG BỘ TẤT CẢ (header) — chỉ khi mọi .tr-block đã verified ── */
+  function allBlocks(){
+    return Array.prototype.slice.call(document.querySelectorAll('.tr-block'))
+      .filter(function(b){ return b.offsetParent !== null; }); // chỉ khối đang hiển thị
+  }
+  function refreshSyncAll(){
+    var blocks = allBlocks();
+    var ready = blocks.length > 0 && blocks.every(function(b){ return b.classList.contains('verified'); });
+    var btn = $('btnSyncAll');
+    btn.disabled = !ready;
+    btn.title = ready ? 'Đồng bộ tất cả bản dịch đã verify sang GitHub'
+                      : 'Cần verify tất cả bản dịch trước khi đồng bộ';
+  }
+  function syncAll(){
+    var blocks = allBlocks();
+    if (!blocks.length || !blocks.every(function(b){ return b.classList.contains('verified'); })) return;
+    blocks.forEach(function(b){ b.classList.add('synced'); });
+    var btn = $('btnSyncAll');
+    btn.textContent = '✓ Đã đồng bộ ' + blocks.length + ' bản dịch → GitHub';
+    btn.disabled = true;
+  }
+
+  /* ── DỊCH COMMENT: post một comment dịch MỚI (kèm khối .tr-block) ── */
+  var TRANS = {
+    c2: { text:'ステージング環境で再現できました。リフレッシュ時に interceptor が 401 を捕捉していないことが原因と考えられます。', to:'JA' },
+    c3: { text:'Cảm ơn đã reproduce. Mình sẽ kiểm tra phần xử lý 401 và gửi PR sửa trong hôm nay.', to:'VI' },
+    c5: { text:'修正を <code>bugfix/318-token-refresh</code> ブランチにプッシュしました。マージ前に佐藤さんにレビューをお願いできますか。ありがとうございます！', to:'JA' }
+  };
+  function transComment(id){
+    var src = $(id);
+    var btn = src.querySelector('.cbtn-trans');
+    if (!btn || btn.disabled) return;             // đã dịch rồi thì bỏ qua
+    var info = TRANS[id];
+    var from = (src.dataset.lang === 'ja') ? 'JA' : 'VI';
+    var box = document.createElement('div');
+    box.className = 'cmt cmt-translated';
+    box.innerHTML =
+      '<div class="av">🌐</div>' +
+      '<div class="body">' +
+        '<div><span class="cnm">Translation Service</span>' +
+        '<span class="cmt-lang">' + from + ' → ' + info.to + '</span>' +
+        '<span class="cwhen">bản dịch tạm · không lưu đè</span></div>' +
+        '<div class="tr-block">' +
+          '<div class="tr-b-head"><span>🌐 Bản dịch (' + info.to + ') · ' + from + ' → ' + info.to + '</span>' +
+            '<div class="tr-actions">' +
+              '<button class="btn sm" onclick="editTrans(this)">✎ Sửa nội dung</button>' +
+              '<button class="btn sm primary" onclick="verifyTrans(this)">✓ Verify bản dịch</button>' +
+            '</div>' +
+          '</div>' +
+          '<div class="tr-body' + (info.to === 'JA' ? ' ja' : '') + '">' + info.text + '</div>' +
+          '<div class="edit-note">✎ Bản dịch đã được người dùng chỉnh — sẽ được giữ (no-overwrite)</div>' +
+        '</div>' +
+      '</div>' +
+      '<div class="cside"><span class="star">⭐ 0</span></div>';
+    src.insertAdjacentElement('afterend', box);
+    btn.textContent = '✓ Đã dịch';
+    btn.disabled = true;
+    refreshSyncAll();
+  }
+
+  /* ── DỊCH TOÀN BỘ TASK: mô tả + title + mọi comment chưa dịch, rồi ẩn hết nút Dịch ── */
+  function transAll(){
+    document.body.classList.add('translated');    // CSS ẩn #btnTransAll + hiện badge
+    $('descTransBlock').hidden = false;            // post khối bản dịch dưới mô tả gốc (gốc vẫn còn)
+    $('titleVi').hidden = false;                   // title chưa dịch → dịch luôn (JP → VN)
+    // dịch tất cả comment chưa dịch
+    Object.keys(TRANS).forEach(function(id){ transComment(id); });
+    // dịch tất cả tài liệu đính kèm chưa dịch (mỗi file vẫn giữ luồng Upload → Đồng bộ riêng)
+    document.querySelectorAll('.att').forEach(function(att){
+      if(!att.classList.contains('translated')) transFile(att.id);
+    });
+    // ẩn nút "Dịch toàn bộ" đã xong qua body.translated; các nút dịch comment lẻ cũng ẩn
+    document.querySelectorAll('.cmt .cbtn-trans').forEach(function(b){ b.style.display = 'none'; });
+    refreshSyncAll();
+  }
+
+  /* ── DỊCH TÀI LIỆU ĐÍNH KÈM: Dịch → (path + 📂) → Upload → Đồng bộ (riêng từng file) ── */
+  function transFile(id){
+    var att = $(id);
+    att.classList.add('translated');               // hiện dòng đường dẫn file kết quả (.fpath)
+    var act = att.querySelector('[data-fact]');
+    act.innerHTML =
+      '<button class="btn sm primary" onclick="uploadFile(\'' + id + '\')">⬆ Upload bản dịch</button>' +
+      '<a class="btn sm" href="#" onclick="return false">⬇ Tải</a>';
+  }
+  function uploadFile(id){
+    var att = $(id);
+    var act = att.querySelector('[data-fact]');
+    act.innerHTML =
+      '<button class="btn sm ghost" onclick="syncFile(\'' + id + '\')">🔄 Đồng bộ sang GitHub</button>' +
+      '<span class="fsize">✓ đã upload</span>';
+  }
+  function syncFile(id){
+    var att = $(id);
+    var act = att.querySelector('[data-fact]');
+    act.innerHTML = '<button class="btn sm done-state" disabled>✓ Đã đồng bộ → GitHub</button>';
+  }
+
+  function cmtView(el){
+    el.parentNode.querySelectorAll('span').forEach(function(s){ s.classList.remove('on'); });
+    el.classList.add('on');
+  }
+
+  refreshSyncAll(); // trạng thái ban đầu: chưa có khối dịch nào → nút Đồng bộ tất cả disabled
 </script>
 </body>
 </html>

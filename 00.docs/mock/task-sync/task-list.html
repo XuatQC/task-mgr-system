@@ -1,0 +1,631 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Mock — Task List (Backlog-style issue list)</title>
+<style>
+  :root{
+    --bg:#f4f5f7;--surface:#fff;--surface-2:#fafbfc;--border:#e3e6ea;--border-strong:#d0d5db;
+    --text:#1a1f27;--text-2:#5b6472;--text-3:#8a93a2;--brand:#3b6fe0;--brand-weak:#e9f0ff;
+    --green:#1f9d55;--green-weak:#e6f6ec;--amber:#c47f16;--amber-weak:#fdf3e0;--red:#d0392b;--red-weak:#fceceb;
+    --purple:#7a5bf0;--gray-weak:#eef0f3;--radius:10px;--shadow:0 1px 2px rgba(20,30,50,.06),0 4px 16px rgba(20,30,50,.06);
+    --font:-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;--mono:ui-monospace,Menlo,Consolas,monospace;
+  }
+  @media(prefers-color-scheme:dark){:root{--bg:#14171c;--surface:#1c2027;--surface-2:#21262e;--border:#2c323b;--border-strong:#3a414c;--text:#e8ebef;--text-2:#a9b2be;--text-3:#7b8493;--brand:#6b93f0;--brand-weak:#23304d;--green:#4ac57e;--green-weak:#1a3527;--amber:#e0a94a;--amber-weak:#3a2f18;--red:#ef6a5c;--red-weak:#3a201d;--purple:#9b82f5;--gray-weak:#262b33;--shadow:0 1px 2px rgba(0,0,0,.3),0 4px 16px rgba(0,0,0,.3);}}
+  *{box-sizing:border-box;margin:0;padding:0;}
+  body{font-family:var(--font);background:var(--bg);color:var(--text);font-size:14px;line-height:1.5;-webkit-font-smoothing:antialiased;height:100vh;display:flex;flex-direction:column;overflow:hidden;}
+  a{text-decoration:none;color:inherit;}
+
+  /* GLOBAL TOP BAR */
+  .gbar{display:flex;align-items:center;gap:4px;background:var(--surface);border-bottom:1px solid var(--border);color:var(--text);padding:0 16px;height:48px;flex-shrink:0;}
+  .gbar .glogo{width:26px;height:26px;border-radius:6px;background:linear-gradient(135deg,var(--brand),var(--purple));color:#fff;display:grid;place-items:center;font-weight:700;font-size:14px;margin-right:10px;}
+  .gbar .gl{color:var(--text-2);font-size:13.5px;font-weight:550;padding:8px 11px;border-radius:7px;text-decoration:none;}
+  .gbar .gl:hover{background:var(--gray-weak);color:var(--text);} .gbar .gl.on{background:var(--brand-weak);color:var(--brand);font-weight:650;}
+  .gbar .gsearch{margin-left:auto;background:var(--surface-2);border:1px solid var(--border-strong);border-radius:20px;padding:7px 14px;color:var(--text);font-size:12.5px;width:220px;}
+  .gbar .gsearch::placeholder{color:var(--text-3);}
+  .gbar .gicon{width:34px;height:34px;border-radius:8px;display:grid;place-items:center;font-size:16px;color:var(--text-2);cursor:pointer;position:relative;margin-left:6px;text-decoration:none;}
+  .gbar .gicon:hover{background:var(--gray-weak);color:var(--text);}
+  .gbar .gicon .dot-badge{position:absolute;top:4px;right:4px;min-width:15px;height:15px;padding:0 3px;border-radius:20px;background:var(--red);color:#fff;font-size:9.5px;font-weight:700;display:grid;place-items:center;border:1.5px solid var(--surface);}
+  .gbar .gspace{display:flex;align-items:center;gap:7px;margin-left:10px;font-size:12.5px;font-weight:600;color:var(--text-2);}
+  .gbar .gav{width:28px;height:28px;border-radius:50%;background:var(--purple);color:#fff;display:grid;place-items:center;font-size:11px;font-weight:700;margin-left:10px;}
+
+  /* PROJECT HEADER */
+  .pbar{display:flex;align-items:center;gap:12px;background:var(--surface);border-bottom:1px solid var(--border);padding:12px 18px;flex-shrink:0;}
+  .pbar .pico{width:30px;height:30px;border-radius:8px;background:linear-gradient(135deg,#3b6fe0,#7a5bf0);color:#fff;display:grid;place-items:center;font-weight:700;font-size:13px;}
+  .pbar .pname{font-size:16px;font-weight:700;} .pbar .pkey{font-size:12px;color:var(--text-3);font-weight:500;margin-left:2px;}
+  .spacer{flex:1;}
+  .members{display:flex;align-items:center;}
+  .members .m{width:28px;height:28px;border-radius:50%;border:2px solid var(--surface);display:grid;place-items:center;font-size:10.5px;font-weight:700;color:#fff;margin-left:-7px;}
+  .members .more{background:var(--gray-weak);color:var(--text-2);}
+  .btn{display:inline-flex;align-items:center;gap:7px;border:1px solid var(--border-strong);background:var(--surface);color:var(--text);padding:7px 13px;border-radius:8px;font-size:12.5px;font-weight:550;cursor:pointer;font-family:inherit;text-decoration:none;}
+  .btn:hover{background:var(--surface-2);}
+  .btn.sm{padding:6px 11px;font-size:12px;}
+  .btn.on{background:var(--brand-weak);border-color:var(--brand);color:var(--brand);font-weight:650;}
+
+  /* LAYOUT */
+  .wrap{flex:1;display:grid;grid-template-columns:196px 1fr;overflow:hidden;}
+  .pmenu{background:var(--surface);border-right:1px solid var(--border);display:flex;flex-direction:column;overflow-y:auto;}
+  .pm-item{display:flex;align-items:center;gap:12px;padding:11px 16px;color:var(--text-2);cursor:pointer;font-size:14px;font-weight:550;border-left:3px solid transparent;text-decoration:none;}
+  .pm-item:hover{background:var(--gray-weak);color:var(--text);}
+  .pm-item.active{background:var(--brand-weak);border-left-color:var(--brand);color:var(--brand);font-weight:650;}
+  .pm-item .ic{width:20px;text-align:center;font-size:15px;}
+  .pm-item .c{margin-left:auto;font-size:11px;font-weight:700;background:var(--gray-weak);color:var(--text-3);border-radius:20px;padding:1px 8px;}
+  .pm-item.active .c{background:var(--surface);color:var(--brand);}
+  .pm-add{margin:12px 14px;display:flex;align-items:center;justify-content:center;gap:8px;background:var(--brand);color:#fff;border:none;border-radius:8px;padding:10px;font-size:13px;font-weight:600;cursor:pointer;text-decoration:none;}
+  .pm-add:hover{filter:brightness(1.06);}
+  .pm-div{height:1px;background:var(--border);margin:8px 16px;}
+
+  .main{display:flex;flex-direction:column;overflow:hidden;min-width:0;}
+
+  /* STATUS FILTER ROW */
+  .statusbar{display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding:11px 18px;border-bottom:1px solid var(--border);background:var(--surface);flex-shrink:0;font-size:12.5px;}
+  .statusbar .lbl{color:var(--text-3);font-weight:600;margin-right:2px;}
+  .sfilter{padding:4px 11px;border-radius:20px;color:var(--text-2);cursor:pointer;font-weight:550;border:1px solid transparent;}
+  .sfilter:hover{background:var(--gray-weak);color:var(--text);}
+  .sfilter.on{background:var(--green);color:#fff;font-weight:650;}
+  .sbdiv{width:1px;height:18px;background:var(--border);margin:0 6px;}
+
+  /* SECONDARY FILTER BAR */
+  .filterbar{display:flex;align-items:center;gap:9px;flex-wrap:wrap;padding:11px 18px;border-bottom:1px solid var(--border);background:var(--surface-2);flex-shrink:0;}
+  .fdrop{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;font-weight:550;padding:6px 12px;border:1px solid var(--border-strong);border-radius:8px;background:var(--surface);color:var(--text-2);cursor:pointer;}
+  .fdrop:hover{border-color:var(--brand);color:var(--text);}
+  .fdrop .fl{color:var(--text-3);font-weight:500;}
+  .ficon{width:32px;height:32px;border-radius:8px;border:1px solid var(--border-strong);background:var(--surface);display:grid;place-items:center;font-size:14px;color:var(--text-2);cursor:pointer;}
+  .kw{font-size:12.5px;padding:7px 12px;border:1px solid var(--border-strong);border-radius:8px;background:var(--surface);color:var(--text);width:180px;}
+  .kw::placeholder{color:var(--text-3);}
+
+  /* ACTION + PAGINATION BAR */
+  .actbar{display:flex;align-items:center;gap:10px;padding:10px 18px;border-bottom:1px solid var(--border);background:var(--surface);flex-shrink:0;}
+  .pageinfo{font-size:12.5px;color:var(--text-2);font-weight:600;}
+  .pager{display:inline-flex;align-items:center;gap:2px;margin-left:6px;}
+  .pager a{min-width:26px;height:26px;padding:0 7px;display:inline-grid;place-items:center;font-size:12.5px;color:var(--text-2);border-radius:6px;cursor:pointer;font-weight:550;}
+  .pager a:hover{background:var(--gray-weak);color:var(--text);}
+  .pager a.on{background:var(--brand);color:#fff;font-weight:700;}
+
+  /* TABLE */
+  .tablewrap{flex:1;overflow:auto;padding:0;}
+  table.issues{border-collapse:collapse;width:100%;min-width:1180px;font-size:12.5px;}
+  table.issues thead th{position:sticky;top:0;z-index:2;background:var(--surface-2);color:var(--text-3);text-transform:uppercase;letter-spacing:.4px;font-size:10.5px;font-weight:700;text-align:left;padding:10px 12px;border-bottom:1px solid var(--border-strong);white-space:nowrap;}
+  table.issues tbody td{padding:11px 12px;border-bottom:1px solid var(--border);white-space:nowrap;vertical-align:middle;}
+  table.issues tbody tr{cursor:pointer;}
+  table.issues tbody tr:hover{background:var(--surface-2);}
+  .c-check{width:34px;text-align:center;}
+  .c-check input{cursor:pointer;}
+  .c-subj{white-space:normal;min-width:280px;max-width:420px;}
+  .subj-txt{font-weight:550;color:var(--text);}
+  .kid{font-family:var(--mono);font-size:11.5px;color:var(--brand);font-weight:600;}
+  .sq{width:16px;height:16px;border-radius:4px;display:inline-grid;place-items:center;font-size:9px;font-weight:700;vertical-align:-3px;margin-right:5px;}
+  .sq.github{background:#1a1f27;color:#fff;} @media(prefers-color-scheme:dark){.sq.github{background:#0d1117;border:1px solid var(--border);}}
+
+  /* Issue type badge */
+  .itype{font-size:10.5px;font-weight:700;padding:2px 9px;border-radius:5px;display:inline-block;color:#fff;}
+  .itype.bug{background:#e0563f;} .itype.task{background:#3aa76d;} .itype.feat{background:#c9a227;}
+  .itype.other{background:#7d8794;} .itype.parent{background:#5b6bd6;}
+
+  /* Assignee / RegBy */
+  .who{display:inline-flex;align-items:center;gap:7px;}
+  .av{width:22px;height:22px;border-radius:50%;color:#fff;display:grid;place-items:center;font-size:9.5px;font-weight:700;flex-shrink:0;}
+  .who .nm{color:var(--text-2);}
+  .unassigned{color:var(--text-3);font-style:italic;}
+
+  /* Status pill */
+  .st{font-size:11px;font-weight:600;padding:3px 10px;border-radius:20px;display:inline-block;}
+  .st.open{background:var(--gray-weak);color:var(--text-2);}
+  .st.prog{background:var(--brand-weak);color:var(--brand);}
+  .st.review{background:var(--amber-weak);color:var(--amber);}
+  .st.testing{background:var(--red-weak);color:var(--red);}
+  .st.reopen{background:#efe7fb;color:var(--purple);} @media(prefers-color-scheme:dark){.st.reopen{background:#2c2444;color:var(--purple);}}
+  .st.done{background:var(--green-weak);color:var(--green);}
+
+  /* Priority arrows */
+  .prio{font-weight:800;font-size:14px;}
+  .prio.high{color:var(--red);} .prio.mid{color:var(--text-3);} .prio.low{color:var(--brand);}
+
+  /* Due */
+  .due{font-weight:600;} .due.over{color:var(--red);} .due.soon{color:var(--amber);} .due.mut{color:var(--text-2);font-weight:400;}
+  .fire{font-size:11px;}
+  .dt{color:var(--text-2);} .dt.mut{color:var(--text-3);}
+  .num{font-variant-numeric:tabular-nums;color:var(--text-2);}
+  .attach{color:var(--text-3);}
+
+  /* optional (hidden) columns toggled by View Options */
+  .opt-col{display:none;}
+  body.show-opt .opt-col{display:table-cell;}
+</style>
+</head>
+<body>
+<!-- GLOBAL TOP BAR -->
+<div class="gbar">
+  <div class="glogo">T</div>
+  <a class="gl on" href="dashboard.html">Dashboard</a>
+  <a class="gl" href="reminder.html">Reminders</a>
+  <a class="gl" href="performance.html">Performance</a>
+  <a class="gl" href="translation.html">Translation</a>
+  <a class="gl" href="index.html">Connectors</a>
+  <input class="gsearch" placeholder="🔍 Tìm trong Space…">
+  <a class="gicon" href="notifications.html" title="Notifications">🔔<span class="dot-badge">3</span></a>
+  <a class="gicon" href="settings.html" title="Settings">⚙</a>
+  <div class="gspace">🏢 SSV Space</div>
+  <div class="gav">Me</div>
+</div>
+
+<!-- PROJECT HEADER -->
+<div class="pbar">
+  <div class="pico">CO</div>
+  <div><span class="pname">Core Platform</span> <span class="pkey">· GitHub · saishunkan/core</span></div>
+  <div class="spacer"></div>
+  <div class="members">
+    <div class="m" style="background:#3b6fe0">NA</div><div class="m" style="background:#1f9d55">TB</div><div class="m" style="background:#c47f16">LC</div><div class="m more">+5</div>
+  </div>
+  <a class="btn" href="index.html" style="margin-left:12px"><span>🔄</span> Sync now</a>
+</div>
+
+<!-- BODY -->
+<div class="wrap">
+  <!-- PROJECT MENU -->
+  <nav class="pmenu">
+    <a class="pm-add" href="#" onclick="alert('Add Task (mock)');return false;">＋ Add Task</a>
+    <a class="pm-item" href="project-home.html"><span class="ic">🏠</span> Home</a>
+    <a class="pm-item active" href="task-list.html"><span class="ic">📋</span> Tasks <span class="c">45</span></a>
+    <a class="pm-item" href="board.html"><span class="ic">📊</span> Board</a>
+    <div class="pm-div"></div>
+    <a class="pm-item" href="project-home.html"><span class="ic">⏰</span> Reminders</a>
+    <a class="pm-item" href="project-home.html"><span class="ic">🌐</span> Translation</a>
+    <div class="pm-div"></div>
+    <a class="pm-item" href="project-home.html"><span class="ic">👥</span> Members</a>
+    <a class="pm-item" href="project-home.html"><span class="ic">⚙</span> Project Settings</a>
+  </nav>
+
+  <!-- MAIN -->
+  <main class="main">
+    <!-- STATUS FILTER ROW -->
+    <div class="statusbar">
+      <span class="lbl">Trạng thái:</span>
+      <span class="sfilter" onclick="pick(this)">Tất cả</span>
+      <span class="sfilter" onclick="pick(this)">Open</span>
+      <span class="sfilter" onclick="pick(this)">In Progress</span>
+      <span class="sfilter" onclick="pick(this)">Review</span>
+      <span class="sfilter" onclick="pick(this)">Testing</span>
+      <span class="sfilter" onclick="pick(this)">Resolved</span>
+      <span class="sfilter" onclick="pick(this)">Re-Open</span>
+      <span class="sfilter" onclick="pick(this)">Closed</span>
+      <span class="sfilter on" onclick="pick(this)">Chưa đóng</span>
+      <span class="sbdiv"></span>
+      <span class="lbl">Subtask:</span>
+      <span class="sfilter on" onclick="pick(this)">Tất cả</span>
+      <span class="sfilter" onclick="pick(this)">Task cha</span>
+      <span class="sfilter" onclick="pick(this)">Ẩn subtask</span>
+    </div>
+
+    <!-- SECONDARY FILTER BAR -->
+    <div class="filterbar">
+      <span class="fdrop"><span class="fl">Loại:</span> Tất cả ▾</span>
+      <span class="fdrop"><span class="fl">Category:</span> Tất cả ▾</span>
+      <span class="fdrop"><span class="fl">Milestone:</span> Tất cả ▾</span>
+      <span class="fdrop"><span class="fl">Phụ trách:</span> Tất cả ▾</span>
+      <span class="ficon" title="Lưu bộ lọc">⚙</span>
+      <input class="kw" placeholder="Từ khoá…">
+      <div class="spacer"></div>
+      <span class="btn sm">☑ Batch Update</span>
+      <span class="btn sm">⬆ Batch translate</span>
+      <span class="btn sm" id="voBtn" onclick="toggleOpt()">⚙ View Options ▾</span>
+      <span class="ficon" title="Thêm">⋯</span>
+    </div>
+
+    <!-- ACTION + PAGINATION -->
+    <div class="actbar">
+      <span class="pageinfo">1–20 / 108</span>
+      <span class="pager">
+        <a class="on">1</a><a>2</a><a>3</a><a>4</a><a>5</a><a>6</a><a>Next ›</a>
+      </span>
+      <div class="spacer"></div>
+      <span style="font-size:12px;color:var(--text-3)">Nguồn: <b style="color:var(--text-2)">GitHub · saishunkan/core</b></span>
+    </div>
+
+    <!-- TABLE -->
+    <div class="tablewrap">
+      <table class="issues">
+        <thead>
+          <tr>
+            <th class="c-check"><input type="checkbox" onclick="checkAll(this)"></th>
+            <th>Loại</th>
+            <th>Key</th>
+            <th>Tiêu đề</th>
+            <th>Phụ trách</th>
+            <th>Trạng thái</th>
+            <th>Category</th>
+            <th>Ưu tiên</th>
+            <th class="opt-col">Version</th>
+            <th class="opt-col">Milestone</th>
+            <th class="opt-col">Tạo lúc</th>
+            <th class="opt-col">Bắt đầu</th>
+            <th>Due</th>
+            <th class="opt-col">Est.</th>
+            <th class="opt-col">Actual</th>
+            <th>Cập nhật</th>
+            <th>Người tạo</th>
+            <th class="opt-col">📎</th>
+            <th class="opt-col">Phân loại lỗi</th>
+            <th class="opt-col">Nguyên nhân lỗi</th>
+          </tr>
+        </thead>
+        <tbody>
+          <!-- rows: go() điều hướng, checkbox không kích hoạt điều hướng -->
+          <tr onclick="go(event)">
+            <td class="c-check"><input type="checkbox"></td>
+            <td><span class="itype bug">Bug</span></td>
+            <td><span class="sq github">G</span><span class="kid">#318</span></td>
+            <td class="c-subj"><span class="subj-txt">Login screen crashes when refresh token expires mid-session</span></td>
+            <td><span class="who"><span class="av" style="background:#3b6fe0">NA</span><span class="nm">Nguyen V. A</span></span></td>
+            <td><span class="st prog">In Progress</span></td>
+            <td class="dt">Auth</td>
+            <td><span class="prio high" title="Cao">↑</span></td>
+            <td class="opt-col dt">Ver2</td>
+            <td class="opt-col dt mut">—</td>
+            <td class="opt-col dt mut">08/07</td>
+            <td class="opt-col dt mut">14/07</td>
+            <td><span class="due over">15/07 <span class="fire">🔥</span></span></td>
+            <td class="opt-col num">8</td>
+            <td class="opt-col num">5</td>
+            <td class="dt mut">2 giờ trước</td>
+            <td><span class="who"><span class="av" style="background:#3b6fe0">NA</span></span></td>
+            <td class="opt-col attach">📎 2</td>
+            <td class="opt-col dt">Thiếu kỹ thuật</td>
+            <td class="opt-col dt">Chưa xử lý edge-case token</td>
+          </tr>
+
+          <tr onclick="go(event)">
+            <td class="c-check"><input type="checkbox"></td>
+            <td><span class="itype task">Task</span></td>
+            <td><span class="sq github">G</span><span class="kid">#324</span></td>
+            <td class="c-subj"><span class="subj-txt">Add rate-limit backoff for GitHub connector</span></td>
+            <td><span class="who"><span class="av" style="background:#3b6fe0">NA</span><span class="nm">Nguyen V. A</span></span></td>
+            <td><span class="st open">Open</span></td>
+            <td class="dt">Connector</td>
+            <td><span class="prio high" title="Cao">↑</span></td>
+            <td class="opt-col dt mut">—</td>
+            <td class="opt-col dt">Sprint 12</td>
+            <td class="opt-col dt mut">10/07</td>
+            <td class="opt-col dt mut">15/07</td>
+            <td><span class="due soon">16/07</span></td>
+            <td class="opt-col num">4</td>
+            <td class="opt-col num mut">—</td>
+            <td class="dt mut">hôm nay 08:50</td>
+            <td><span class="who"><span class="av" style="background:#3b6fe0">NA</span></span></td>
+            <td class="opt-col attach mut">—</td>
+            <td class="opt-col dt mut">—</td>
+            <td class="opt-col dt mut">—</td>
+          </tr>
+
+          <tr onclick="go(event)">
+            <td class="c-check"><input type="checkbox"></td>
+            <td><span class="itype task">Task</span></td>
+            <td><span class="sq github">G</span><span class="kid">#331</span></td>
+            <td class="c-subj"><span class="subj-txt">Improve error handling in normalize worker</span></td>
+            <td><span class="who"><span class="av" style="background:#1f9d55">TB</span><span class="nm">Tran T. B</span></span></td>
+            <td><span class="st review">Review</span></td>
+            <td class="dt">Normalize</td>
+            <td><span class="prio mid" title="Thường">→</span></td>
+            <td class="opt-col dt">Ver2</td>
+            <td class="opt-col dt mut">—</td>
+            <td class="opt-col dt mut">05/07</td>
+            <td class="opt-col dt mut">12/07</td>
+            <td><span class="due mut">18/07</span></td>
+            <td class="opt-col num">6</td>
+            <td class="opt-col num">6</td>
+            <td class="dt mut">3 giờ trước</td>
+            <td><span class="who"><span class="av" style="background:#1f9d55">TB</span></span></td>
+            <td class="opt-col attach">📎 1</td>
+            <td class="opt-col dt mut">—</td>
+            <td class="opt-col dt mut">—</td>
+          </tr>
+
+          <tr onclick="go(event)">
+            <td class="c-check"><input type="checkbox"></td>
+            <td><span class="itype task">Task</span></td>
+            <td><span class="sq github">G</span><span class="kid">#328</span></td>
+            <td class="c-subj"><span class="subj-txt">Optimize search query performance</span></td>
+            <td><span class="who"><span class="av" style="background:#1f9d55">TB</span><span class="nm">Tran T. B</span></span></td>
+            <td><span class="st open">Open</span></td>
+            <td class="dt">Search</td>
+            <td><span class="prio mid" title="Thường">→</span></td>
+            <td class="opt-col dt">Ver1</td>
+            <td class="opt-col dt mut">—</td>
+            <td class="opt-col dt mut">06/07</td>
+            <td class="opt-col dt mut">16/07</td>
+            <td><span class="due mut">21/07</span></td>
+            <td class="opt-col num">16</td>
+            <td class="opt-col num mut">—</td>
+            <td class="dt mut">hôm qua</td>
+            <td><span class="who"><span class="av" style="background:#c47f16">LC</span></span></td>
+            <td class="opt-col attach mut">—</td>
+            <td class="opt-col dt mut">—</td>
+            <td class="opt-col dt mut">—</td>
+          </tr>
+
+          <tr onclick="go(event)">
+            <td class="c-check"><input type="checkbox"></td>
+            <td><span class="itype task">Task</span></td>
+            <td><span class="sq github">G</span><span class="kid">#301</span></td>
+            <td class="c-subj"><span class="subj-txt">Refactor sync worker để hỗ trợ backfill</span></td>
+            <td><span class="who"><span class="av" style="background:#c47f16">LC</span><span class="nm">Le C</span></span></td>
+            <td><span class="st prog">In Progress</span></td>
+            <td class="dt">Sync</td>
+            <td><span class="prio high" title="Cao">↑</span></td>
+            <td class="opt-col dt mut">—</td>
+            <td class="opt-col dt">Sprint 12</td>
+            <td class="opt-col dt mut">01/07</td>
+            <td class="opt-col dt mut">09/07</td>
+            <td><span class="due over">13/07 <span class="fire">🔥</span></span></td>
+            <td class="opt-col num">24</td>
+            <td class="opt-col num">18</td>
+            <td class="dt mut">hôm qua 16:22</td>
+            <td><span class="who"><span class="av" style="background:#c47f16">LC</span></span></td>
+            <td class="opt-col attach">📎 3</td>
+            <td class="opt-col dt mut">—</td>
+            <td class="opt-col dt mut">—</td>
+          </tr>
+
+          <tr onclick="go(event)">
+            <td class="c-check"><input type="checkbox"></td>
+            <td><span class="itype bug">Bug</span></td>
+            <td><span class="sq github">G</span><span class="kid">#307</span></td>
+            <td class="c-subj"><span class="subj-txt">Fix duplicate task on incremental re-sync</span></td>
+            <td><span class="who"><span class="av" style="background:#c47f16">LC</span><span class="nm">Le C</span></span></td>
+            <td><span class="st testing">Testing</span></td>
+            <td class="dt">Sync</td>
+            <td><span class="prio high" title="Cao">↑</span></td>
+            <td class="opt-col dt">Ver2</td>
+            <td class="opt-col dt mut">—</td>
+            <td class="opt-col dt mut">02/07</td>
+            <td class="opt-col dt mut">10/07</td>
+            <td><span class="due soon">16/07</span></td>
+            <td class="opt-col num">10</td>
+            <td class="opt-col num">9</td>
+            <td class="dt mut">hôm nay 09:10</td>
+            <td><span class="who"><span class="av" style="background:#1f9d55">TB</span></span></td>
+            <td class="opt-col attach">📎 1</td>
+            <td class="opt-col dt">Thiếu cân nhắc</td>
+            <td class="opt-col dt">Dedup-key thiếu revision</td>
+          </tr>
+
+          <tr onclick="go(event)">
+            <td class="c-check"><input type="checkbox"></td>
+            <td><span class="itype task">Task</span></td>
+            <td><span class="sq github">G</span><span class="kid">#335</span></td>
+            <td class="c-subj"><span class="subj-txt">Document connector configuration</span></td>
+            <td><span class="who"><span class="av" style="background:#3b6fe0">NA</span><span class="nm">Nguyen V. A</span></span></td>
+            <td><span class="st open">Open</span></td>
+            <td class="dt">Docs</td>
+            <td><span class="prio low" title="Thấp">↓</span></td>
+            <td class="opt-col dt mut">—</td>
+            <td class="opt-col dt mut">—</td>
+            <td class="opt-col dt mut">11/07</td>
+            <td class="opt-col dt mut">—</td>
+            <td><span class="due mut">25/07</span></td>
+            <td class="opt-col num mut">—</td>
+            <td class="opt-col num mut">—</td>
+            <td class="dt mut">2 ngày trước</td>
+            <td><span class="who"><span class="av" style="background:#3b6fe0">NA</span></span></td>
+            <td class="opt-col attach mut">—</td>
+            <td class="opt-col dt mut">—</td>
+            <td class="opt-col dt mut">—</td>
+          </tr>
+
+          <tr onclick="go(event)">
+            <td class="c-check"><input type="checkbox"></td>
+            <td><span class="itype parent">PJ Parent</span></td>
+            <td><span class="sq github">G</span><span class="kid">#300</span></td>
+            <td class="c-subj"><span class="subj-txt">Epic: Incremental sync hardening</span></td>
+            <td><span class="unassigned">chưa gán</span></td>
+            <td><span class="st prog">In Progress</span></td>
+            <td class="dt">Sync</td>
+            <td><span class="prio mid" title="Thường">→</span></td>
+            <td class="opt-col dt mut">—</td>
+            <td class="opt-col dt">Sprint 12</td>
+            <td class="opt-col dt mut">28/06</td>
+            <td class="opt-col dt mut">01/07</td>
+            <td><span class="due mut">31/07</span></td>
+            <td class="opt-col num mut">—</td>
+            <td class="opt-col num mut">—</td>
+            <td class="dt mut">hôm qua</td>
+            <td><span class="who"><span class="av" style="background:#c47f16">LC</span></span></td>
+            <td class="opt-col attach mut">—</td>
+            <td class="opt-col dt mut">—</td>
+            <td class="opt-col dt mut">—</td>
+          </tr>
+
+          <tr onclick="go(event)">
+            <td class="c-check"><input type="checkbox"></td>
+            <td><span class="itype feat">Feature</span></td>
+            <td><span class="sq github">G</span><span class="kid">#310</span></td>
+            <td class="c-subj"><span class="subj-txt">Add retry metrics to DLQ dashboard</span></td>
+            <td><span class="who"><span class="av" style="background:#3b6fe0">NA</span><span class="nm">Nguyen V. A</span></span></td>
+            <td><span class="st review">Review</span></td>
+            <td class="dt">Dashboard</td>
+            <td><span class="prio mid" title="Thường">→</span></td>
+            <td class="opt-col dt">Ver1</td>
+            <td class="opt-col dt mut">—</td>
+            <td class="opt-col dt mut">04/07</td>
+            <td class="opt-col dt mut">11/07</td>
+            <td><span class="due mut">19/07</span></td>
+            <td class="opt-col num">12</td>
+            <td class="opt-col num">10</td>
+            <td class="dt mut">2 ngày trước</td>
+            <td><span class="who"><span class="av" style="background:#3b6fe0">NA</span></span></td>
+            <td class="opt-col attach mut">—</td>
+            <td class="opt-col dt mut">—</td>
+            <td class="opt-col dt mut">—</td>
+          </tr>
+
+          <tr onclick="go(event)">
+            <td class="c-check"><input type="checkbox"></td>
+            <td><span class="itype bug">Bug</span></td>
+            <td><span class="sq github">G</span><span class="kid">#312</span></td>
+            <td class="c-subj"><span class="subj-txt">Webhook fallback loses events on reconnect</span></td>
+            <td><span class="who"><span class="av" style="background:#1f9d55">TB</span><span class="nm">Tran T. B</span></span></td>
+            <td><span class="st reopen">Re-Open</span></td>
+            <td class="dt">Sync</td>
+            <td><span class="prio high" title="Cao">↑</span></td>
+            <td class="opt-col dt">Ver2</td>
+            <td class="opt-col dt mut">—</td>
+            <td class="opt-col dt mut">03/07</td>
+            <td class="opt-col dt mut">09/07</td>
+            <td><span class="due over">14/07 <span class="fire">🔥</span></span></td>
+            <td class="opt-col num">6</td>
+            <td class="opt-col num">4</td>
+            <td class="dt mut">3 ngày trước</td>
+            <td><span class="who"><span class="av" style="background:#c47f16">LC</span></span></td>
+            <td class="opt-col attach">📎 2</td>
+            <td class="opt-col dt">Thiếu communication</td>
+            <td class="opt-col dt">Watermark reset khi reconnect</td>
+          </tr>
+
+          <tr onclick="go(event)">
+            <td class="c-check"><input type="checkbox"></td>
+            <td><span class="itype task">Task</span></td>
+            <td><span class="sq github">G</span><span class="kid">#342</span></td>
+            <td class="c-subj"><span class="subj-txt">Add health check endpoint for sync worker</span></td>
+            <td><span class="unassigned">chưa gán</span></td>
+            <td><span class="st open">Open</span></td>
+            <td class="dt">Ops</td>
+            <td><span class="prio low" title="Thấp">↓</span></td>
+            <td class="opt-col dt mut">—</td>
+            <td class="opt-col dt mut">—</td>
+            <td class="opt-col dt mut">12/07</td>
+            <td class="opt-col dt mut">—</td>
+            <td><span class="due mut">28/07</span></td>
+            <td class="opt-col num mut">—</td>
+            <td class="opt-col num mut">—</td>
+            <td class="dt mut">3 ngày trước</td>
+            <td><span class="who"><span class="av" style="background:#3b6fe0">NA</span></span></td>
+            <td class="opt-col attach mut">—</td>
+            <td class="opt-col dt mut">—</td>
+            <td class="opt-col dt mut">—</td>
+          </tr>
+
+          <tr onclick="go(event)">
+            <td class="c-check"><input type="checkbox"></td>
+            <td><span class="itype other">Other</span></td>
+            <td><span class="sq github">G</span><span class="kid">#298</span></td>
+            <td class="c-subj"><span class="subj-txt">Investigate flaky integration test on CI</span></td>
+            <td><span class="who"><span class="av" style="background:#1f9d55">TB</span><span class="nm">Tran T. B</span></span></td>
+            <td><span class="st open">Open</span></td>
+            <td class="dt">CI</td>
+            <td><span class="prio mid" title="Thường">→</span></td>
+            <td class="opt-col dt mut">—</td>
+            <td class="opt-col dt mut">—</td>
+            <td class="opt-col dt mut">30/06</td>
+            <td class="opt-col dt mut">—</td>
+            <td><span class="due mut">—</span></td>
+            <td class="opt-col num mut">—</td>
+            <td class="opt-col num mut">—</td>
+            <td class="dt mut">4 ngày trước</td>
+            <td><span class="who"><span class="av" style="background:#1f9d55">TB</span></span></td>
+            <td class="opt-col attach mut">—</td>
+            <td class="opt-col dt mut">—</td>
+            <td class="opt-col dt mut">—</td>
+          </tr>
+
+          <tr onclick="go(event)">
+            <td class="c-check"><input type="checkbox"></td>
+            <td><span class="itype task">Task</span></td>
+            <td><span class="sq github">G</span><span class="kid">#295</span></td>
+            <td class="c-subj"><span class="subj-txt">Add sync watermark table</span></td>
+            <td><span class="who"><span class="av" style="background:#c47f16">LC</span><span class="nm">Le C</span></span></td>
+            <td><span class="st done">Done</span></td>
+            <td class="dt">Sync</td>
+            <td><span class="prio mid" title="Thường">→</span></td>
+            <td class="opt-col dt">Ver1</td>
+            <td class="opt-col dt mut">—</td>
+            <td class="opt-col dt mut">25/06</td>
+            <td class="opt-col dt mut">28/06</td>
+            <td><span class="due mut">02/07</span></td>
+            <td class="opt-col num">5</td>
+            <td class="opt-col num">5</td>
+            <td class="dt mut">08/07</td>
+            <td><span class="who"><span class="av" style="background:#c47f16">LC</span></span></td>
+            <td class="opt-col attach mut">—</td>
+            <td class="opt-col dt mut">—</td>
+            <td class="opt-col dt mut">—</td>
+          </tr>
+
+          <tr onclick="go(event)">
+            <td class="c-check"><input type="checkbox"></td>
+            <td><span class="itype task">Task</span></td>
+            <td><span class="sq github">G</span><span class="kid">#288</span></td>
+            <td class="c-subj"><span class="subj-txt">Persist raw JSON to blob store</span></td>
+            <td><span class="who"><span class="av" style="background:#3b6fe0">NA</span><span class="nm">Nguyen V. A</span></span></td>
+            <td><span class="st done">Done</span></td>
+            <td class="dt">Sync</td>
+            <td><span class="prio mid" title="Thường">→</span></td>
+            <td class="opt-col dt">Ver1</td>
+            <td class="opt-col dt mut">—</td>
+            <td class="opt-col dt mut">20/06</td>
+            <td class="opt-col dt mut">23/06</td>
+            <td><span class="due mut">28/06</span></td>
+            <td class="opt-col num">8</td>
+            <td class="opt-col num">8</td>
+            <td class="dt mut">05/07</td>
+            <td><span class="who"><span class="av" style="background:#3b6fe0">NA</span></span></td>
+            <td class="opt-col attach mut">—</td>
+            <td class="opt-col dt mut">—</td>
+            <td class="opt-col dt mut">—</td>
+          </tr>
+
+          <tr onclick="go(event)">
+            <td class="c-check"><input type="checkbox"></td>
+            <td><span class="itype task">Task</span></td>
+            <td><span class="sq github">G</span><span class="kid">#280</span></td>
+            <td class="c-subj"><span class="subj-txt">Initial GitHub connector setup</span></td>
+            <td><span class="who"><span class="av" style="background:#1f9d55">TB</span><span class="nm">Tran T. B</span></span></td>
+            <td><span class="st done">Done</span></td>
+            <td class="dt">Connector</td>
+            <td><span class="prio mid" title="Thường">→</span></td>
+            <td class="opt-col dt">Ver1</td>
+            <td class="opt-col dt mut">—</td>
+            <td class="opt-col dt mut">15/06</td>
+            <td class="opt-col dt mut">16/06</td>
+            <td><span class="due mut">22/06</span></td>
+            <td class="opt-col num">12</td>
+            <td class="opt-col num">14</td>
+            <td class="dt mut">01/07</td>
+            <td><span class="who"><span class="av" style="background:#1f9d55">TB</span></span></td>
+            <td class="opt-col attach">📎 1</td>
+            <td class="opt-col dt mut">—</td>
+            <td class="opt-col dt mut">—</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </main>
+</div>
+
+<script>
+  // Điều hướng dòng → task-detail, nhưng bỏ qua khi click vào checkbox
+  function go(e){
+    if(e.target && (e.target.tagName==='INPUT' || e.target.closest('.c-check'))) return;
+    location.href='task-detail.html';
+  }
+  function checkAll(box){
+    document.querySelectorAll('tbody .c-check input').forEach(c=>c.checked=box.checked);
+  }
+  function toggleOpt(){
+    document.body.classList.toggle('show-opt');
+    document.getElementById('voBtn').classList.toggle('on');
+  }
+  // status filter row: chọn 1 trong mỗi nhóm (ngăn cách bởi .sbdiv)
+  function pick(el){
+    var group=[], n=el;
+    // gom các sfilter cùng nhóm (giữa 2 divider)
+    var all=[...el.parentNode.children], i=all.indexOf(el);
+    var lo=i, hi=i;
+    while(lo>0 && !all[lo-1].classList.contains('sbdiv') && all[lo-1].classList.contains('sfilter')) lo--;
+    while(hi<all.length-1 && !all[hi+1].classList.contains('sbdiv') && all[hi+1].classList.contains('sfilter')) hi++;
+    for(var k=lo;k<=hi;k++){ if(all[k].classList && all[k].classList.contains('sfilter')) all[k].classList.remove('on'); }
+    el.classList.add('on');
+  }
+</script>
+</body>
+</html>

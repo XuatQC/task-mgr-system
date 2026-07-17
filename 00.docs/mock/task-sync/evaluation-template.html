@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Mock — Evaluation Template</title>
+<style>
+  :root{
+    --bg:#f4f5f7;--surface:#fff;--surface-2:#fafbfc;--border:#e3e6ea;--border-strong:#d0d5db;
+    --text:#1a1f27;--text-2:#5b6472;--text-3:#8a93a2;--brand:#3b6fe0;--brand-weak:#e9f0ff;
+    --green:#1f9d55;--green-weak:#e6f6ec;--amber:#c47f16;--amber-weak:#fdf3e0;--red:#d0392b;--red-weak:#fceceb;
+    --purple:#7a5bf0;--purple-weak:#f0e9ff;--gray-weak:#eef0f3;--radius:10px;--shadow:0 1px 2px rgba(20,30,50,.06),0 4px 16px rgba(20,30,50,.06);
+    --font:-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;--mono:ui-monospace,Menlo,Consolas,monospace;
+  }
+  @media(prefers-color-scheme:dark){:root{--bg:#14171c;--surface:#1c2027;--surface-2:#21262e;--border:#2c323b;--border-strong:#3a414c;--text:#e8ebef;--text-2:#a9b2be;--text-3:#7b8493;--brand:#6b93f0;--brand-weak:#23304d;--green:#4ac57e;--green-weak:#1a3527;--amber:#e0a94a;--amber-weak:#3a2f18;--red:#ef6a5c;--red-weak:#3a201d;--purple:#9b82f5;--purple-weak:#2b2350;--gray-weak:#262b33;--shadow:0 1px 2px rgba(0,0,0,.3),0 4px 16px rgba(0,0,0,.3);}}
+  *{box-sizing:border-box;margin:0;padding:0;}
+  body{font-family:var(--font);background:var(--bg);color:var(--text);font-size:14px;line-height:1.5;-webkit-font-smoothing:antialiased;height:100vh;display:flex;flex-direction:column;overflow:hidden;}
+  a{text-decoration:none;color:inherit;}
+  .gbar{display:flex;align-items:center;gap:4px;background:var(--surface);border-bottom:1px solid var(--border);color:var(--text);padding:0 16px;height:48px;flex-shrink:0;}
+  .gbar .glogo{width:26px;height:26px;border-radius:6px;background:linear-gradient(135deg,var(--brand),var(--purple));color:#fff;display:grid;place-items:center;font-weight:700;font-size:14px;margin-right:10px;}
+  .gbar .gl{color:var(--text-2);font-size:13.5px;font-weight:550;padding:8px 11px;border-radius:7px;}
+  .gbar .gl:hover{background:var(--gray-weak);color:var(--text);}
+  .gbar .gl.on{background:var(--brand-weak);color:var(--brand);font-weight:650;}
+  .gbar .gsearch{margin-left:auto;background:var(--surface-2);border:1px solid var(--border-strong);border-radius:20px;padding:7px 14px;color:var(--text);font-size:12.5px;width:200px;}
+  .gbar .gsearch::placeholder{color:var(--text-3);}
+  .gbar .gicon{width:34px;height:34px;border-radius:8px;display:grid;place-items:center;font-size:16px;color:var(--text-2);cursor:pointer;position:relative;margin-left:6px;}
+  .gbar .gicon:hover{background:var(--gray-weak);color:var(--text);}
+  .gbar .gicon .dot-badge{position:absolute;top:4px;right:4px;min-width:15px;height:15px;padding:0 3px;border-radius:20px;background:var(--red);color:#fff;font-size:9.5px;font-weight:700;display:grid;place-items:center;border:1.5px solid var(--surface);}
+  .gbar .gspace{display:flex;align-items:center;gap:7px;margin-left:10px;font-size:12.5px;font-weight:600;color:var(--text-2);}
+  .gbar .gav{width:28px;height:28px;border-radius:50%;background:var(--purple);color:#fff;display:grid;place-items:center;font-size:11px;font-weight:700;margin-left:10px;}
+
+  .main{display:flex;flex-direction:column;overflow:hidden;flex:1;}
+  .topbar{display:flex;align-items:center;gap:14px;padding:15px 24px;border-bottom:1px solid var(--border);background:var(--surface);}
+  .topbar h1{font-size:17px;font-weight:650;}.topbar .meta{font-size:12px;color:var(--text-3);}
+  .crumb{font-size:12px;color:var(--text-3);}.crumb a{color:var(--brand);font-weight:600;}
+  .spacer{flex:1;}
+  .btn{display:inline-flex;align-items:center;gap:7px;border:1px solid var(--border-strong);background:var(--surface);color:var(--text);padding:8px 13px;border-radius:8px;font-size:13px;font-weight:550;cursor:pointer;font-family:inherit;}
+  .btn:hover{background:var(--surface-2);}.btn.primary{background:var(--brand);border-color:var(--brand);color:#fff;}
+  .subnav{display:flex;gap:2px;padding:0 24px;background:var(--surface);border-bottom:1px solid var(--border);}
+  .subnav a{padding:11px 14px;font-size:13px;font-weight:600;color:var(--text-2);border-bottom:2px solid transparent;margin-bottom:-1px;}
+  .subnav a:hover{color:var(--text);}.subnav a.on{color:var(--brand);border-bottom-color:var(--brand);}
+
+  .content{padding:20px 24px 40px;overflow-y:auto;display:grid;grid-template-columns:250px 1fr;gap:22px;align-items:start;}
+
+  /* template list */
+  .tlist{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);box-shadow:var(--shadow);overflow:hidden;}
+  .tlist .th{padding:12px 15px;border-bottom:1px solid var(--border);font-size:12px;font-weight:650;text-transform:uppercase;letter-spacing:.4px;color:var(--text-3);}
+  .ti{display:flex;align-items:center;gap:11px;padding:13px 15px;border-bottom:1px solid var(--border);cursor:pointer;}
+  .ti:last-child{border-bottom:none;}.ti:hover{background:var(--surface-2);}.ti.sel{background:var(--brand-weak);}
+  .tic{width:32px;height:32px;border-radius:8px;display:grid;place-items:center;font-size:14px;font-weight:700;flex-shrink:0;}
+  .tic.dev{background:var(--brand-weak);color:var(--brand);}.tic.qa{background:var(--green-weak);color:var(--green);}.tic.com{background:var(--purple-weak);color:var(--purple);}
+  .ti .tn{flex:1;} .ti .tn b{font-size:13.5px;font-weight:650;display:block;} .ti .tn s{font-size:11px;color:var(--text-3);text-decoration:none;}
+  .vtag{font-size:10px;font-weight:700;padding:2px 7px;border-radius:20px;background:var(--green-weak);color:var(--green);}
+  .add{display:flex;align-items:center;justify-content:center;gap:7px;padding:12px;color:var(--brand);font-weight:600;font-size:13px;cursor:pointer;}
+  .add:hover{background:var(--surface-2);}
+
+  .card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);box-shadow:var(--shadow);margin-bottom:18px;}
+  .card-h{display:flex;align-items:center;gap:10px;padding:15px 18px;border-bottom:1px solid var(--border);}
+  .card-h .tic{width:38px;height:38px;font-size:16px;}
+  .card-h .t b{font-size:15px;font-weight:700;display:block;}.card-h .t s{font-size:12px;color:var(--text-3);text-decoration:none;}
+  .card-h .tag{margin-left:auto;font-size:11px;font-weight:600;color:var(--text-3);}
+
+  .wsum{display:flex;align-items:center;gap:2px;height:12px;border-radius:6px;overflow:hidden;margin:14px 18px;}
+  .wsum div{height:100%;}
+  .wsum .de{background:var(--brand);}.wsum .qu{background:var(--amber);}.wsum .re{background:var(--green);}.wsum .wf{background:var(--purple);}
+  .wleg{display:flex;flex-wrap:wrap;gap:16px;padding:0 18px 8px;font-size:12px;color:var(--text-2);}
+  .wleg i{width:10px;height:10px;border-radius:3px;display:inline-block;margin-right:6px;vertical-align:middle;}
+  .wleg b{color:var(--text);}
+
+  .dblock{border-top:1px solid var(--border);}
+  .dbh{display:flex;align-items:center;gap:10px;padding:13px 18px;}
+  .dbdot{width:10px;height:10px;border-radius:3px;flex-shrink:0;}
+  .dbh b{font-size:13.5px;font-weight:650;flex:1;}
+  .dbh .wt{display:flex;align-items:center;gap:8px;}
+  .dbh .wt input{width:56px;background:var(--surface-2);border:1px solid var(--border-strong);border-radius:6px;padding:5px 8px;color:var(--text);font-size:12.5px;font-family:var(--mono);font-weight:700;text-align:center;}
+  .mrow{display:grid;grid-template-columns:1fr 130px 110px 60px;gap:10px;align-items:center;padding:9px 18px 9px 40px;border-top:1px solid var(--border);font-size:12.5px;}
+  .mrow.head{color:var(--text-3);font-size:10.5px;font-weight:700;text-transform:uppercase;letter-spacing:.3px;padding-top:8px;padding-bottom:8px;background:var(--surface-2);}
+  .mrow .mc{color:var(--text-2);} .mrow .mc code{font-family:var(--mono);font-size:11px;color:var(--text-3);display:block;}
+  .norm{font-size:10.5px;font-weight:600;padding:2px 7px;border-radius:20px;background:var(--surface-2);border:1px solid var(--border);color:var(--text-2);}
+  .mw{font-family:var(--mono);font-weight:700;text-align:center;}
+  .del{color:var(--text-3);text-align:center;cursor:pointer;font-weight:700;}
+
+  .foot{display:flex;gap:10px;padding:14px 18px;border-top:1px solid var(--border);align-items:center;}
+  .note{display:flex;gap:8px;font-size:12px;color:var(--text-2);background:var(--amber-weak);padding:11px 13px;border-radius:8px;margin:0 18px 16px;}
+  .note .i{color:var(--amber);font-weight:700;}
+
+  /* version history side embedded */
+  .vh{padding:6px 18px 16px;}
+  .vrow{display:flex;gap:11px;padding:11px 0;border-bottom:1px solid var(--border);font-size:12.5px;align-items:flex-start;}
+  .vrow:last-child{border-bottom:none;}
+  .vdot{width:24px;height:24px;border-radius:7px;display:grid;place-items:center;flex-shrink:0;font-size:11px;font-weight:700;}
+  .vdot.cur{background:var(--green-weak);color:var(--green);}.vdot.old{background:var(--gray-weak);color:var(--text-3);}
+  .vrow .vm b{font-weight:650;} .vrow .vm s{color:var(--text-3);text-decoration:none;font-size:11px;display:block;}
+  .vrow .cur-tag{margin-left:auto;font-size:10px;font-weight:700;color:var(--green);}
+  .mock-tag{position:fixed;top:9px;right:12px;font-size:10px;font-weight:700;letter-spacing:.5px;color:var(--amber);background:var(--amber-weak);padding:3px 9px;border-radius:20px;z-index:40;}
+  @media(max-width:940px){.content{grid-template-columns:1fr;}.mrow{grid-template-columns:1fr 90px 50px;}.mrow .norm-col{display:none;}}
+</style>
+</head>
+<body>
+<div class="mock-tag">MOCK</div>
+<div class="gbar">
+  <div class="glogo">T</div>
+  <a class="gl" href="dashboard.html">Dashboard</a>
+  <a class="gl" href="reminder.html">Reminders</a>
+  <a class="gl on" href="performance.html">Performance</a>
+  <a class="gl" href="translation.html">Translation</a>
+  <a class="gl" href="index.html">Connectors</a>
+  <input class="gsearch" placeholder="🔍 Tìm trong Space…">
+  <a class="gicon" href="notifications.html" title="Notifications">🔔<span class="dot-badge">3</span></a>
+  <a class="gicon" href="settings.html" title="Settings">⚙</a>
+  <div class="gspace">🏢 SSV Space</div>
+  <div class="gav">Me</div>
+</div>
+
+<main class="main">
+  <header class="topbar">
+    <div>
+      <div class="crumb"><a href="performance.html">Performance</a> › Evaluation Template</div>
+      <h1>Role-based Evaluation Template</h1>
+    </div>
+    <div class="spacer"></div>
+    <div class="meta">Dimension + Metric + Weight + Scoring Rule · theo Role &amp; có Version</div>
+  </header>
+
+  <nav class="subnav">
+    <a href="performance.html">Members</a>
+    <a href="performance-detail.html">Member Detail</a>
+    <a class="on" href="evaluation-template.html">Evaluation Template</a>
+  </nav>
+
+  <div class="content">
+    <!-- template list -->
+    <div class="tlist">
+      <div class="th">Templates</div>
+      <div class="ti sel">
+        <div class="tic dev">De</div>
+        <div class="tn"><b>Developer</b><s>v2 · đang áp dụng</s></div>
+        <span class="vtag">v2</span>
+      </div>
+      <div class="ti">
+        <div class="tic qa">Te</div>
+        <div class="tn"><b>Tester</b><s>v1 · đang áp dụng</s></div>
+        <span class="vtag">v1</span>
+      </div>
+      <div class="ti">
+        <div class="tic com">Co</div>
+        <div class="tn"><b>Comtor</b><s>v1 · đang áp dụng</s></div>
+        <span class="vtag">v1</span>
+      </div>
+      <div class="add">＋ Thêm Template</div>
+    </div>
+
+    <!-- editor -->
+    <div>
+      <div class="card">
+        <div class="card-h">
+          <div class="tic dev">De</div>
+          <div class="t"><b>Developer Evaluation Template</b><s>RoleCode: DEVELOPER · Version 2 · Status: Active</s></div>
+          <span class="tag">Σ weight = 100%</span>
+        </div>
+
+        <div class="wsum">
+          <div class="de" style="width:30%"></div>
+          <div class="qu" style="width:35%"></div>
+          <div class="re" style="width:15%"></div>
+          <div class="wf" style="width:20%"></div>
+        </div>
+        <div class="wleg">
+          <span><i style="background:var(--brand)"></i>Delivery <b>30%</b></span>
+          <span><i style="background:var(--amber)"></i>Quality <b>35%</b></span>
+          <span><i style="background:var(--green)"></i>Responsiveness <b>15%</b></span>
+          <span><i style="background:var(--purple)"></i>Workflow Discipline <b>20%</b></span>
+        </div>
+
+        <!-- Delivery -->
+        <div class="dblock">
+          <div class="dbh"><span class="dbdot" style="background:var(--brand)"></span><b>Delivery Performance</b><div class="wt">weight <input value="30">%</div></div>
+          <div class="mrow head"><span>Metric</span><span class="norm-col">Normalization</span><span>Scoring</span><span style="text-align:center">Weight</span></div>
+          <div class="mrow"><span class="mc">Weighted Throughput<code>Σ completed complexity</code></span><span class="norm-col"><span class="norm">Effort Normalized</span></span><span>Higher = better</span><span class="mw">35%</span></div>
+          <div class="mrow"><span class="mc">Completion Rate<code>completed / assigned</code></span><span class="norm-col"><span class="norm">Ratio 0–1</span></span><span>Linear</span><span class="mw">25%</span></div>
+          <div class="mrow"><span class="mc">On-time Rate<code>on-time / completed</code></span><span class="norm-col"><span class="norm">Ratio 0–1</span></span><span>Linear</span><span class="mw">25%</span></div>
+          <div class="mrow"><span class="mc">Average Attributed Delay<code>member-attributed only</code></span><span class="norm-col"><span class="norm">Inverse days</span></span><span>Lower = better</span><span class="mw">15%</span></div>
+        </div>
+
+        <!-- Quality -->
+        <div class="dblock">
+          <div class="dbh"><span class="dbdot" style="background:var(--amber)"></span><b>Quality Performance</b><div class="wt">weight <input value="35">%</div></div>
+          <div class="mrow"><span class="mc">Implementation Bug Rate<code>impl bugs / weighted work</code></span><span class="norm-col"><span class="norm">Root-cause filtered</span></span><span>Lower = better</span><span class="mw">35%</span></div>
+          <div class="mrow"><span class="mc">Regression Rate</span><span class="norm-col"><span class="norm">Ratio</span></span><span>Lower = better</span><span class="mw">25%</span></div>
+          <div class="mrow"><span class="mc">Critical Bug Impact<code>Σ severity × responsibility</code></span><span class="norm-col"><span class="norm">Weighted</span></span><span>Lower = better</span><span class="mw">25%</span></div>
+          <div class="mrow"><span class="mc">Review NG Rate</span><span class="norm-col"><span class="norm">Ratio</span></span><span>Lower = better</span><span class="mw">15%</span></div>
+        </div>
+
+        <!-- Responsiveness -->
+        <div class="dblock">
+          <div class="dbh"><span class="dbdot" style="background:var(--green)"></span><b>Responsiveness</b><div class="wt">weight <input value="15">%</div></div>
+          <div class="mrow"><span class="mc">Review Response SLA<code>vs Working Calendar</code></span><span class="norm-col"><span class="norm">SLA-based</span></span><span>Higher = better</span><span class="mw">55%</span></div>
+          <div class="mrow"><span class="mc">Action Response SLA</span><span class="norm-col"><span class="norm">SLA-based</span></span><span>Higher = better</span><span class="mw">45%</span></div>
+        </div>
+
+        <!-- Workflow -->
+        <div class="dblock">
+          <div class="dbh"><span class="dbdot" style="background:var(--purple)"></span><b>Workflow Discipline</b><div class="wt">weight <input value="20">%</div></div>
+          <div class="mrow"><span class="mc">Checklist Compliance</span><span class="norm-col"><span class="norm">Ratio</span></span><span>Higher = better</span><span class="mw">40%</span></div>
+          <div class="mrow"><span class="mc">Status Update Discipline</span><span class="norm-col"><span class="norm">Count-based</span></span><span>Higher = better</span><span class="mw">35%</span></div>
+          <div class="mrow"><span class="mc">Blocker Escalation<code>signal → validated evidence</code></span><span class="norm-col"><span class="norm">Evidence-gated</span></span><span>Higher = better</span><span class="mw">25%</span></div>
+        </div>
+
+        <div class="note"><span class="i">⚠</span><span>Weight <b>không hard-code toàn hệ thống</b> — thuộc Template &amp; có Version. Khi <b>kỳ đánh giá đã bắt đầu</b>, thay đổi Template <b>không</b> làm thay đổi kết quả lịch sử (kỳ đang chạy vẫn dùng snapshot version cũ).</span></div>
+
+        <div class="foot">
+          <button class="btn primary">💾 Lưu thành v3 (bản nháp)</button>
+          <button class="btn">Nhân bản Template</button>
+          <span class="spacer"></span>
+          <span style="font-size:11.5px;color:var(--text-3)">v2 đang gắn với kỳ 2026 Q2 — chỉ áp dụng v3 từ kỳ sau.</span>
+        </div>
+      </div>
+
+      <!-- version history -->
+      <div class="card">
+        <div class="card-h" style="padding:14px 18px;font-size:13.5px;font-weight:650;">🕓 Version History <span class="tag">Developer Template</span></div>
+        <div class="vh">
+          <div class="vrow">
+            <div class="vdot cur">v2</div>
+            <div class="vm"><b>v2 — Tăng Quality lên 35%, thêm Critical Bug Impact</b><s>2026-04-01 · SanNV · gắn kỳ 2026 Q2</s></div>
+            <span class="cur-tag">● Active</span>
+          </div>
+          <div class="vrow">
+            <div class="vdot old">v1</div>
+            <div class="vm"><b>v1 — Bộ metric khởi tạo (Delivery 40 / Quality 30 / Re 15 / Wf 15)</b><s>2026-01-05 · SanNV · đã dùng cho kỳ 2026 Q1 (khóa lịch sử)</s></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</main>
+</body>
+</html>

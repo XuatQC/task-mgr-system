@@ -1,0 +1,424 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Mock — Member Performance Detail</title>
+<style>
+  :root{
+    --bg:#f4f5f7;--surface:#fff;--surface-2:#fafbfc;--border:#e3e6ea;--border-strong:#d0d5db;
+    --text:#1a1f27;--text-2:#5b6472;--text-3:#8a93a2;--brand:#3b6fe0;--brand-weak:#e9f0ff;
+    --green:#1f9d55;--green-weak:#e6f6ec;--amber:#c47f16;--amber-weak:#fdf3e0;--red:#d0392b;--red-weak:#fceceb;
+    --purple:#7a5bf0;--purple-weak:#f0e9ff;--gray-weak:#eef0f3;--radius:10px;--shadow:0 1px 2px rgba(20,30,50,.06),0 4px 16px rgba(20,30,50,.06);
+    --font:-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;--mono:ui-monospace,Menlo,Consolas,monospace;
+  }
+  @media(prefers-color-scheme:dark){:root{--bg:#14171c;--surface:#1c2027;--surface-2:#21262e;--border:#2c323b;--border-strong:#3a414c;--text:#e8ebef;--text-2:#a9b2be;--text-3:#7b8493;--brand:#6b93f0;--brand-weak:#23304d;--green:#4ac57e;--green-weak:#1a3527;--amber:#e0a94a;--amber-weak:#3a2f18;--red:#ef6a5c;--red-weak:#3a201d;--purple:#9b82f5;--purple-weak:#2b2350;--gray-weak:#262b33;--shadow:0 1px 2px rgba(0,0,0,.3),0 4px 16px rgba(0,0,0,.3);}}
+  *{box-sizing:border-box;margin:0;padding:0;}
+  body{font-family:var(--font);background:var(--bg);color:var(--text);font-size:14px;line-height:1.5;-webkit-font-smoothing:antialiased;height:100vh;display:flex;flex-direction:column;overflow:hidden;}
+  a{text-decoration:none;color:inherit;}
+  .gbar{display:flex;align-items:center;gap:4px;background:var(--surface);border-bottom:1px solid var(--border);color:var(--text);padding:0 16px;height:48px;flex-shrink:0;}
+  .gbar .glogo{width:26px;height:26px;border-radius:6px;background:linear-gradient(135deg,var(--brand),var(--purple));color:#fff;display:grid;place-items:center;font-weight:700;font-size:14px;margin-right:10px;}
+  .gbar .gl{color:var(--text-2);font-size:13.5px;font-weight:550;padding:8px 11px;border-radius:7px;}
+  .gbar .gl:hover{background:var(--gray-weak);color:var(--text);}
+  .gbar .gl.on{background:var(--brand-weak);color:var(--brand);font-weight:650;}
+  .gbar .gsearch{margin-left:auto;background:var(--surface-2);border:1px solid var(--border-strong);border-radius:20px;padding:7px 14px;color:var(--text);font-size:12.5px;width:200px;}
+  .gbar .gsearch::placeholder{color:var(--text-3);}
+  .gbar .gicon{width:34px;height:34px;border-radius:8px;display:grid;place-items:center;font-size:16px;color:var(--text-2);cursor:pointer;position:relative;margin-left:6px;}
+  .gbar .gicon:hover{background:var(--gray-weak);color:var(--text);}
+  .gbar .gicon .dot-badge{position:absolute;top:4px;right:4px;min-width:15px;height:15px;padding:0 3px;border-radius:20px;background:var(--red);color:#fff;font-size:9.5px;font-weight:700;display:grid;place-items:center;border:1.5px solid var(--surface);}
+  .gbar .gspace{display:flex;align-items:center;gap:7px;margin-left:10px;font-size:12.5px;font-weight:600;color:var(--text-2);}
+  .gbar .gav{width:28px;height:28px;border-radius:50%;background:var(--purple);color:#fff;display:grid;place-items:center;font-size:11px;font-weight:700;margin-left:10px;}
+
+  .main{display:flex;flex-direction:column;overflow:hidden;flex:1;}
+  .topbar{display:flex;align-items:center;gap:14px;padding:14px 24px;border-bottom:1px solid var(--border);background:var(--surface);}
+  .crumb{font-size:12px;color:var(--text-3);}.crumb a{color:var(--brand);font-weight:600;}
+  .hmem{display:flex;align-items:center;gap:12px;}
+  .av{width:42px;height:42px;border-radius:50%;background:#3b6fe0;color:#fff;display:grid;place-items:center;font-size:15px;font-weight:700;}
+  .hmem b{font-size:17px;font-weight:700;} .hmem s{font-size:12px;color:var(--text-3);text-decoration:none;}
+  .role{font-size:11px;font-weight:700;padding:3px 9px;border-radius:20px;background:var(--brand-weak);color:var(--brand);text-transform:uppercase;letter-spacing:.3px;}
+  .spacer{flex:1;}
+  .btn{display:inline-flex;align-items:center;gap:7px;border:1px solid var(--border-strong);background:var(--surface);color:var(--text);padding:8px 13px;border-radius:8px;font-size:13px;font-weight:550;cursor:pointer;font-family:inherit;}
+  .btn:hover{background:var(--surface-2);}.btn.primary{background:var(--brand);border-color:var(--brand);color:#fff;}
+  .fsel{background:var(--surface-2);border:1px solid var(--border-strong);border-radius:8px;padding:8px 11px;font-size:13px;color:var(--text);font-family:inherit;font-weight:550;}
+
+  .content{padding:20px 24px 40px;overflow-y:auto;display:grid;grid-template-columns:1fr 380px;gap:22px;align-items:start;}
+
+  .card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);box-shadow:var(--shadow);margin-bottom:18px;}
+  .card-h{display:flex;align-items:center;gap:9px;padding:14px 16px;border-bottom:1px solid var(--border);font-size:13.5px;font-weight:650;}
+  .card-h .tag{margin-left:auto;font-size:11px;font-weight:600;color:var(--text-3);}
+
+  /* overall hero */
+  .hero{display:flex;align-items:center;gap:24px;padding:20px 22px;}
+  .bigring{--p:82;width:110px;height:110px;border-radius:50%;flex-shrink:0;background:conic-gradient(var(--brand) calc(var(--p)*1%),var(--gray-weak) 0);display:grid;place-items:center;position:relative;}
+  .bigring::before{content:"";position:absolute;width:82px;height:82px;border-radius:50%;background:var(--surface);}
+  .bigring .in{position:relative;text-align:center;} .bigring .in .s{font-size:30px;font-weight:800;letter-spacing:-1px;} .bigring .in .u{font-size:10.5px;color:var(--text-3);}
+  .herom{flex:1;}
+  .herom .t{font-size:13px;color:var(--text-3);font-weight:600;}
+  .herom .row{display:flex;align-items:center;gap:14px;margin-top:6px;}
+  .herom .fin{font-size:34px;font-weight:800;letter-spacing:-1.5px;}
+  .trend{display:inline-flex;align-items:center;gap:5px;font-size:13px;font-weight:700;padding:4px 11px;border-radius:20px;}
+  .trend.flat{background:var(--gray-weak);color:var(--text-2);}.trend.up{background:var(--green-weak);color:var(--green);}.trend.down{background:var(--red-weak);color:var(--red);}
+  .status{font-size:11px;font-weight:700;padding:4px 10px;border-radius:20px;}
+  .status.review{background:var(--brand-weak);color:var(--brand);}
+  .formula{font-family:var(--mono);font-size:11.5px;color:var(--text-3);margin-top:10px;}
+
+  /* dimensions */
+  .dim{border-bottom:1px solid var(--border);}
+  .dim:last-child{border-bottom:none;}
+  .dim-h{display:flex;align-items:center;gap:12px;padding:14px 16px;cursor:pointer;}
+  .dim-h:hover{background:var(--surface-2);}
+  .dico{width:34px;height:34px;border-radius:9px;display:grid;place-items:center;font-size:16px;flex-shrink:0;}
+  .dico.de{background:var(--brand-weak);color:var(--brand);}.dico.qu{background:var(--amber-weak);color:var(--amber);}.dico.re{background:var(--green-weak);color:var(--green);}.dico.wf{background:var(--purple-weak);color:var(--purple);}
+  .dim-h .dn{flex:1;} .dim-h .dn b{font-size:14px;font-weight:650;} .dim-h .dn s{font-size:11.5px;color:var(--text-3);text-decoration:none;}
+  .wpill{font-size:11px;font-weight:700;color:var(--text-3);background:var(--gray-weak);padding:3px 9px;border-radius:20px;}
+  .dtrack{width:120px;height:7px;border-radius:5px;background:var(--gray-weak);overflow:hidden;}
+  .dtrack .f{height:100%;border-radius:5px;}
+  .dsc{font-size:18px;font-weight:750;width:34px;text-align:right;}
+  .chev{color:var(--text-3);transition:.15s;font-size:12px;}
+  .dim.open .chev{transform:rotate(90deg);}
+  .dim-body{display:none;padding:2px 16px 16px 62px;}
+  .dim.open .dim-body{display:block;}
+  .metric{display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid var(--border);font-size:12.5px;}
+  .metric:last-child{border-bottom:none;}
+  .metric .mn{flex:1;color:var(--text-2);} .metric .mn code{font-family:var(--mono);font-size:11px;color:var(--text-3);}
+  .metric .mv{font-weight:700;font-family:var(--mono);}
+  .metric .ev{font-size:11px;color:var(--brand);font-weight:600;cursor:pointer;}
+  .flag{font-size:10px;font-weight:700;padding:2px 7px;border-radius:20px;}
+  .flag.warn{background:var(--red-weak);color:var(--red);}.flag.ok{background:var(--green-weak);color:var(--green);}
+
+  /* context attribution bar */
+  .attr{padding:16px;}
+  .attrbar{display:flex;height:26px;border-radius:7px;overflow:hidden;margin:6px 0 12px;font-size:11px;font-weight:700;color:#fff;}
+  .attrbar div{display:grid;place-items:center;}
+  .attr-ctrl{background:var(--red);}.attr-part{background:var(--amber);}.attr-ext{background:var(--brand);}.attr-unk{background:var(--text-3);}
+  .attr-leg{display:flex;flex-wrap:wrap;gap:14px;font-size:11.5px;color:var(--text-2);}
+  .attr-leg i{width:10px;height:10px;border-radius:3px;display:inline-block;margin-right:5px;vertical-align:middle;}
+  .attr-note{font-size:11.5px;color:var(--text-2);background:var(--amber-weak);border-radius:8px;padding:10px 12px;margin-top:12px;display:flex;gap:8px;}
+  .attr-note .i{color:var(--amber);font-weight:700;}
+
+  /* evidence */
+  .evi{display:flex;gap:11px;padding:12px 16px;border-bottom:1px solid var(--border);}
+  .evi:last-child{border-bottom:none;}
+  .evic{width:28px;height:28px;border-radius:7px;display:grid;place-items:center;flex-shrink:0;font-size:13px;background:var(--gray-weak);color:var(--text-2);}
+  .evi .em{flex:1;font-size:12.5px;} .evi .em b{font-weight:650;} .evi .em s{color:var(--text-3);text-decoration:none;font-size:11px;display:block;margin-top:2px;}
+  .evtags{display:flex;gap:6px;margin-top:6px;flex-wrap:wrap;}
+  .evtag{font-size:10px;font-weight:700;padding:2px 7px;border-radius:20px;background:var(--surface-2);border:1px solid var(--border);color:var(--text-2);}
+  .evtag.src{color:var(--brand);} .evtag.attr{color:var(--amber);}
+  .evi .lnk{font-size:11px;color:var(--brand);font-weight:600;flex-shrink:0;align-self:center;}
+
+  /* AI summary card */
+  .ai-b{padding:16px;}
+  .ai-tag{display:inline-flex;align-items:center;gap:6px;font-size:10.5px;font-weight:700;color:var(--purple);background:var(--purple-weak);padding:3px 9px;border-radius:20px;margin-bottom:10px;}
+  .ai-b p{font-size:12.5px;color:var(--text-2);margin-bottom:10px;}
+  .ai-b .lbl{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.4px;color:var(--text-3);margin:12px 0 5px;}
+  .ai-list{list-style:none;font-size:12.5px;}
+  .ai-list li{padding:4px 0 4px 20px;position:relative;color:var(--text-2);}
+  .ai-list li::before{content:"•";position:absolute;left:6px;color:var(--purple);font-weight:700;}
+  .ai-list.str li::before{content:"✓";color:var(--green);}
+  .ai-list.wk li::before{content:"!";color:var(--amber);}
+  .ai-warn{font-size:11.5px;color:var(--text-2);background:var(--brand-weak);border-radius:8px;padding:10px 12px;margin-top:12px;display:flex;gap:8px;}
+  .ai-warn .i{color:var(--brand);font-weight:700;}
+
+  /* trend mini table */
+  .trendtbl{width:100%;border-collapse:collapse;font-size:12px;}
+  .trendtbl th{text-align:right;padding:7px 8px;font-size:10.5px;color:var(--text-3);font-weight:700;border-bottom:1px solid var(--border);}
+  .trendtbl th:first-child{text-align:left;}
+  .trendtbl td{text-align:right;padding:8px;border-bottom:1px solid var(--border);font-family:var(--mono);}
+  .trendtbl td:first-child{text-align:left;font-family:var(--font);color:var(--text-2);font-weight:600;}
+  .trendtbl tr:last-child td{border-bottom:none;}
+  .down{color:var(--red);}.up{color:var(--green);}
+
+  /* manager review (side) */
+  .side-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);box-shadow:var(--shadow);margin-bottom:16px;}
+  .side-h{display:flex;align-items:center;gap:8px;padding:13px 15px;border-bottom:1px solid var(--border);font-size:12.5px;font-weight:700;}
+  .side-b{padding:14px 15px;}
+  .mrv-flow{display:flex;align-items:center;gap:6px;font-size:10.5px;font-weight:600;color:var(--text-3);flex-wrap:wrap;margin-bottom:14px;}
+  .mrv-flow .step{padding:3px 8px;border-radius:20px;background:var(--gray-weak);}
+  .mrv-flow .step.done{background:var(--green-weak);color:var(--green);}
+  .mrv-flow .step.now{background:var(--brand-weak);color:var(--brand);}
+  .adj{display:flex;align-items:center;justify-content:space-between;padding:9px 0;border-bottom:1px solid var(--border);font-size:12.5px;}
+  .adj:last-of-type{border-bottom:none;}
+  .adj .k{color:var(--text-2);}
+  .adj .vv{display:flex;align-items:center;gap:8px;}
+  .adj .ai-v{font-family:var(--mono);color:var(--text-3);text-decoration:line-through;font-size:11.5px;}
+  .adj input{width:52px;background:var(--surface-2);border:1px solid var(--border-strong);border-radius:6px;padding:5px 7px;color:var(--text);font-size:12.5px;font-family:var(--mono);font-weight:700;text-align:center;}
+  .mrv-act{display:flex;flex-direction:column;gap:8px;margin-top:14px;}
+  .mrv-act .btn{justify-content:center;width:100%;}
+  .mrv-act .accept{background:var(--green);border-color:var(--green);color:#fff;}
+  .cmt{width:100%;background:var(--surface-2);border:1px solid var(--border-strong);border-radius:8px;padding:9px 11px;color:var(--text);font-size:12.5px;font-family:inherit;resize:vertical;min-height:64px;margin-top:6px;}
+  .rejrow{display:flex;align-items:center;gap:8px;font-size:11.5px;color:var(--text-2);padding:8px 0;border-top:1px solid var(--border);margin-top:8px;}
+  .rejrow .rj{margin-left:auto;color:var(--red);font-weight:600;cursor:pointer;}
+  .prin{font-size:11px;color:var(--text-2);background:var(--amber-weak);border-radius:8px;padding:9px 11px;display:flex;gap:8px;}
+  .prin .i{color:var(--amber);font-weight:700;}
+  .mock-tag{position:fixed;top:9px;right:12px;font-size:10px;font-weight:700;letter-spacing:.5px;color:var(--amber);background:var(--amber-weak);padding:3px 9px;border-radius:20px;z-index:40;}
+  @media(max-width:1040px){.content{grid-template-columns:1fr;}}
+</style>
+</head>
+<body>
+<div class="mock-tag">MOCK</div>
+<div class="gbar">
+  <div class="glogo">T</div>
+  <a class="gl" href="dashboard.html">Dashboard</a>
+  <a class="gl" href="reminder.html">Reminders</a>
+  <a class="gl on" href="performance.html">Performance</a>
+  <a class="gl" href="translation.html">Translation</a>
+  <a class="gl" href="index.html">Connectors</a>
+  <input class="gsearch" placeholder="🔍 Tìm trong Space…">
+  <a class="gicon" href="notifications.html" title="Notifications">🔔<span class="dot-badge">3</span></a>
+  <a class="gicon" href="settings.html" title="Settings">⚙</a>
+  <div class="gspace">🏢 SSV Space</div>
+  <div class="gav">Me</div>
+</div>
+
+<main class="main">
+  <header class="topbar">
+    <div class="hmem">
+      <div class="av">NA</div>
+      <div>
+        <div class="crumb"><a href="performance.html">Performance</a> › Member</div>
+        <div style="display:flex;align-items:center;gap:9px"><b>Nguyen V. A</b> <span class="role">Developer</span></div>
+        <s>Core Platform · Template: Developer v2</s>
+      </div>
+    </div>
+    <div class="spacer"></div>
+    <select class="fsel"><option>Period: 2026 Q2</option><option>2026 Q1</option></select>
+    <button class="btn">⇄ So sánh kỳ</button>
+  </header>
+
+  <div class="content">
+    <!-- LEFT -->
+    <div>
+      <!-- OVERALL -->
+      <div class="card">
+        <div class="hero">
+          <div class="bigring" style="--p:82">
+            <div class="in"><div class="s">82.1</div><div class="u">/ 100</div></div>
+          </div>
+          <div class="herom">
+            <div class="t">Overall Score · 2026 Q2</div>
+            <div class="row">
+              <span class="fin">82.1</span>
+              <span class="trend flat">→ Stable</span>
+              <span class="status review">Draft · chờ Manager review</span>
+            </div>
+            <div class="formula">Overall = Σ Dimension Score × Weight (Developer Template v2)</div>
+            <div class="formula">= 82×30% + 75×35% + 90×15% + 85×20% = <b style="color:var(--text)">82.1</b></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- DIMENSIONS w/ drill-down -->
+      <div class="card">
+        <div class="card-h">📊 Dimension &amp; Metric <span class="tag">bấm để drill-down</span></div>
+
+        <!-- Delivery -->
+        <div class="dim open">
+          <div class="dim-h" onclick="this.closest('.dim').classList.toggle('open')">
+            <div class="dico de">🚀</div>
+            <div class="dn"><b>Delivery Performance</b><s>khả năng thực thi &amp; hoàn thành</s></div>
+            <span class="wpill">weight 30%</span>
+            <div class="dtrack"><div class="f" style="width:82%;background:var(--brand)"></div></div>
+            <div class="dsc">82</div>
+            <span class="chev">▶</span>
+          </div>
+          <div class="dim-body">
+            <div class="metric"><div class="mn">Completion Rate <code>completed/assigned</code></div><div class="mv">42 / 47 · 89%</div><span class="flag ok">tốt</span></div>
+            <div class="metric"><div class="mn">On-time Rate <code>on-time/completed</code></div><div class="mv">88%</div><span class="ev">Evidence →</span></div>
+            <div class="metric"><div class="mn">Weighted Throughput <code>Σ complexity</code></div><div class="mv">97</div></div>
+            <div class="metric"><div class="mn">Average Attributed Delay</div><div class="mv">2.0 days</div><span class="ev">Evidence →</span></div>
+            <div class="metric"><div class="mn">Severe Delay Count</div><div class="mv">1</div></div>
+            <div class="metric"><div class="mn">Reopen Rate</div><div class="mv">4%</div></div>
+          </div>
+        </div>
+
+        <!-- Quality -->
+        <div class="dim">
+          <div class="dim-h" onclick="this.closest('.dim').classList.toggle('open')">
+            <div class="dico qu">🐞</div>
+            <div class="dn"><b>Quality Performance</b><s>chất lượng kết quả — Bug đã phân loại Root Cause</s></div>
+            <span class="wpill">weight 35%</span>
+            <div class="dtrack"><div class="f" style="width:75%;background:var(--amber)"></div></div>
+            <div class="dsc">75</div>
+            <span class="chev">▶</span>
+          </div>
+          <div class="dim-body">
+            <div class="metric"><div class="mn">Implementation Bug Rate <code>impl bugs / weighted work</code></div><div class="mv">8 / 97</div><span class="ev">Evidence →</span></div>
+            <div class="metric"><div class="mn">Regression Bug Count</div><div class="mv">3</div><span class="flag warn">Module X</span></div>
+            <div class="metric"><div class="mn">Critical Bug Impact <code>Σ severity×resp</code></div><div class="mv">12</div><span class="ev">Evidence →</span></div>
+            <div class="metric"><div class="mn">Review NG Rate</div><div class="mv">14%</div></div>
+            <div class="metric"><div class="mn">Bug NOT attributed (external)</div><div class="mv" style="color:var(--text-3)">5</div><span class="flag ok">không tính lỗi</span></div>
+          </div>
+        </div>
+
+        <!-- Responsiveness -->
+        <div class="dim">
+          <div class="dim-h" onclick="this.closest('.dim').classList.toggle('open')">
+            <div class="dico re">⚡</div>
+            <div class="dn"><b>Responsiveness</b><s>Action Required Event · tính theo Working Calendar</s></div>
+            <span class="wpill">weight 15%</span>
+            <div class="dtrack"><div class="f" style="width:90%;background:var(--green)"></div></div>
+            <div class="dsc">90</div>
+            <span class="chev">▶</span>
+          </div>
+          <div class="dim-body">
+            <div class="metric"><div class="mn">Action Required Count</div><div class="mv">35</div></div>
+            <div class="metric"><div class="mn">SLA Compliance Rate <code>within/total</code></div><div class="mv">30 / 35 · 85.7%</div></div>
+            <div class="metric"><div class="mn">Average First Response Time</div><div class="mv">2.3 working h</div></div>
+            <div class="metric"><div class="mn">Delayed Response Count</div><div class="mv">4</div><span class="ev">Evidence →</span></div>
+            <div class="metric"><div class="mn">No Response Count</div><div class="mv">1</div><span class="ev">Evidence →</span></div>
+          </div>
+        </div>
+
+        <!-- Workflow -->
+        <div class="dim">
+          <div class="dim-h" onclick="this.closest('.dim').classList.toggle('open')">
+            <div class="dico wf">📋</div>
+            <div class="dn"><b>Workflow Discipline</b><s>tuân thủ quy trình · Signal cần Context Validation</s></div>
+            <span class="wpill">weight 20%</span>
+            <div class="dtrack"><div class="f" style="width:85%;background:var(--purple)"></div></div>
+            <div class="dsc">85</div>
+            <span class="chev">▶</span>
+          </div>
+          <div class="dim-body">
+            <div class="metric"><div class="mn">Checklist Completion Rate</div><div class="mv">94%</div><span class="flag ok">tốt</span></div>
+            <div class="metric"><div class="mn">Late Status Update Count</div><div class="mv">3</div></div>
+            <div class="metric"><div class="mn">Blocked Without Escalation</div><div class="mv">1</div><span class="ev">Evidence →</span></div>
+            <div class="metric"><div class="mn">Required Evidence Missing</div><div class="mv">2</div></div>
+            <div class="metric"><div class="mn">Possible Hidden Blocker <code>AI signal</code></div><div class="mv" style="color:var(--purple)">1 signal</div><span class="flag warn">chờ validate</span></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- CONTEXT ATTRIBUTION -->
+      <div class="card">
+        <div class="card-h">🧭 Context Analysis — Delay Attribution <span class="tag">không kết luận từ raw count</span></div>
+        <div class="attr">
+          <div style="font-size:12.5px;color:var(--text-2);margin-bottom:2px">Tổng delay trong kỳ: <b>5 ngày</b> → phân bổ trách nhiệm:</div>
+          <div class="attrbar">
+            <div class="attr-ctrl" style="width:40%">2d</div>
+            <div class="attr-ext" style="width:45%">2.25d</div>
+            <div class="attr-part" style="width:15%">0.75d</div>
+          </div>
+          <div class="attr-leg">
+            <span><i style="background:var(--red)"></i>CONTROLLABLE · 2.0d (Member Execution)</span>
+            <span><i style="background:var(--brand)"></i>EXTERNAL · 2.25d (Waiting Customer / Requirement)</span>
+            <span><i style="background:var(--amber)"></i>PARTIALLY · 0.75d (Dependency)</span>
+          </div>
+          <div class="attr-note"><span class="i">⚠</span><span>Chỉ <b>2.0 ngày</b> tính vào Member. 3.0 ngày còn lại là External/Partial — AI phân tích Attribution từ Issue/Comment/Workflow/QA/Dependency/Git History, Manager có quyền điều chỉnh.</span></div>
+        </div>
+      </div>
+
+      <!-- EVIDENCE -->
+      <div class="card">
+        <div class="card-h">🔎 Evaluation Evidence <span class="tag">mọi kết luận truy ngược được về nguồn</span></div>
+        <div class="evi">
+          <div class="evic">🔴</div>
+          <div class="em"><b>Confirmed Late Response</b> — Review requested trên #291, không phản hồi sau SLA 4h.
+            <s>Đã check context: không nghỉ phép, trong giờ làm việc, không trùng request.</s>
+            <div class="evtags"><span class="evtag src">GitHub #291</span><span class="evtag">Responsiveness</span><span class="evtag attr">CONTROLLABLE</span></div>
+          </div>
+          <span class="lnk">Mở →</span>
+        </div>
+        <div class="evi">
+          <div class="evic">🐞</div>
+          <div class="em"><b>Regression Bug</b> — 3 bug regression tại Module X, Root Cause = IMPLEMENTATION, Responsibility = PRIMARY.
+            <s>Severity: 1 Major + 2 Normal → Quality Impact = 8.</s>
+            <div class="evtags"><span class="evtag src">Backlog QA-88</span><span class="evtag">Quality</span><span class="evtag attr">PRIMARY</span></div>
+          </div>
+          <span class="lnk">Mở →</span>
+        </div>
+        <div class="evi">
+          <div class="evic">🟢</div>
+          <div class="em"><b>Bug NOT attributed</b> — 5 bug liên quan task nhưng Root Cause = REQUIREMENT/ENVIRONMENT → không tính lỗi Developer.
+            <s>Minh chứng: thay đổi scope giữa kỳ + lỗi môi trường CI.</s>
+            <div class="evtags"><span class="evtag src">GitHub #305</span><span class="evtag attr">NOT_RESPONSIBLE</span></div>
+          </div>
+          <span class="lnk">Mở →</span>
+        </div>
+        <div class="evi">
+          <div class="evic">⏳</div>
+          <div class="em"><b>External Delay</b> — #318 chờ Customer xác nhận yêu cầu 2.25 ngày (working-day).
+            <s>Tính theo Working Calendar JP+VN, loại trừ cuối tuần.</s>
+            <div class="evtags"><span class="evtag src">GitHub #318</span><span class="evtag">Delivery</span><span class="evtag attr">EXTERNAL</span></div>
+          </div>
+          <span class="lnk">Mở →</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- RIGHT -->
+    <div>
+      <!-- MANAGER REVIEW -->
+      <div class="side-card">
+        <div class="side-h">✅ Manager Review</div>
+        <div class="side-b">
+          <div class="mrv-flow">
+            <span class="step done">Metric</span>›
+            <span class="step done">Context</span>›
+            <span class="step done">Evidence</span>›
+            <span class="step done">AI Draft</span>›
+            <span class="step now">Review</span>›
+            <span class="step">Final</span>
+          </div>
+
+          <div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.4px;color:var(--text-3);margin-bottom:6px">Điều chỉnh điểm (Adjust)</div>
+          <div class="adj"><span class="k">Delivery</span><div class="vv"><span class="ai-v">82</span><input value="82"></div></div>
+          <div class="adj"><span class="k">Quality</span><div class="vv"><span class="ai-v">75</span><input value="78"></div></div>
+          <div class="adj"><span class="k">Responsiveness</span><div class="vv"><span class="ai-v">90</span><input value="90"></div></div>
+          <div class="adj"><span class="k">Workflow Discipline</span><div class="vv"><span class="ai-v">85</span><input value="85"></div></div>
+          <div class="adj" style="border-top:2px solid var(--border);margin-top:4px;padding-top:11px"><span class="k" style="font-weight:700;color:var(--text)">Final Score</span><div class="vv"><span class="big" style="font-size:19px;font-weight:800;color:var(--brand)">83.2</span></div></div>
+
+          <div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.4px;color:var(--text-3);margin:14px 0 4px">Manager Comment</div>
+          <textarea class="cmt" placeholder="Ghi nhận xét…">Quality điều chỉnh +3: 2 bug tính là Contributing (không phải Primary) sau khi rà lại QA history. Đồng ý phần còn lại của AI.</textarea>
+
+          <div class="rejrow"><span>AI Finding: "Hidden Blocker tại #260"</span><span class="rj">✕ Reject</span></div>
+
+          <div class="mrv-act">
+            <button class="btn accept">✓ Accept &amp; Chốt Final</button>
+            <button class="btn">💾 Lưu nháp điều chỉnh</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- AI SUMMARY -->
+      <div class="side-card">
+        <div class="side-h">🤖 AI Analysis <span style="margin-left:auto;font-size:10px;font-weight:600;color:var(--text-3)">Draft · không phải Final</span></div>
+        <div class="ai-b">
+          <span class="ai-tag">✦ AI hỗ trợ · Manager quyết định</span>
+          <p>Delivery ổn định và Responsiveness kỷ luật tốt. Quality giảm nhẹ chủ yếu do regression bug ở <b>Module X</b>. Phần lớn delay đến từ yếu tố External nên không nên trừ điểm Delivery quá mạnh.</p>
+
+          <div class="lbl">Điểm mạnh</div>
+          <ul class="ai-list str">
+            <li>SLA phản hồi cao (85.7%), first response nhanh</li>
+            <li>Weighted Throughput cao — nhận task phức tạp</li>
+          </ul>
+          <div class="lbl">Điểm cần cải thiện</div>
+          <ul class="ai-list wk">
+            <li>Regression bug tập trung ở Module X</li>
+            <li>1 lần Blocked mà không escalation kịp thời</li>
+          </ul>
+
+          <div class="ai-warn"><span class="i">ℹ</span><span>AI Detection chỉ là <b>Signal</b> đến khi thành Evidence. Mọi nhận định trên đều liên kết Evidence có nguồn; Manager có thể Reject từng finding.</span></div>
+        </div>
+      </div>
+
+      <!-- TREND -->
+      <div class="side-card">
+        <div class="side-h">📈 Trend Analysis <span style="margin-left:auto;font-size:10px;font-weight:600;color:var(--text-3)">4 kỳ gần nhất</span></div>
+        <div class="side-b">
+          <table class="trendtbl">
+            <thead><tr><th>Metric</th><th>Jan</th><th>Feb</th><th>Mar</th><th>Apr</th></tr></thead>
+            <tbody>
+              <tr><td>On-time</td><td>92%</td><td>90%</td><td class="down">81%</td><td class="down">72%</td></tr>
+              <tr><td>Bug Rate</td><td>8%</td><td>9%</td><td class="down">14%</td><td class="down">18%</td></tr>
+              <tr><td>Response SLA</td><td>95%</td><td>94%</td><td>91%</td><td class="down">87%</td></tr>
+            </tbody>
+          </table>
+          <div class="prin" style="margin-top:12px"><span class="i">⚠</span><span><b>Context:</b> sụt giảm bắt đầu sau khi được giao module legacy phức tạp hơn. Cần xem lại workload trước khi kết luận là <b>Performance Problem</b> thay vì <b>Environment/Workload Problem</b>.</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</main>
+</body>
+</html>
