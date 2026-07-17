@@ -32,6 +32,55 @@ pub struct BacklogUser {
     pub name: String,
 }
 
+/// Nối tên các phần tử trong mảng object Backlog (category/milestone/versions).
+/// Trả None nếu rỗng.
+fn join_names(v: &serde_json::Value) -> Option<String> {
+    let arr = v.as_array()?;
+    let names: Vec<String> = arr
+        .iter()
+        .filter_map(|x| x["name"].as_str().map(|s| s.to_string()))
+        .collect();
+    if names.is_empty() {
+        None
+    } else {
+        Some(names.join(", "))
+    }
+}
+
+/// Gom các trường phụ (resolution, custom fields, creator, created) thành 1 chuỗi
+/// JSON để lưu vào cột `extra_json`. Trả None nếu không có gì.
+fn backlog_extra_json(v: &serde_json::Value) -> Option<String> {
+    let mut extra = serde_json::Map::new();
+    if let Some(r) = v["resolution"]["name"].as_str() {
+        extra.insert("resolution".into(), serde_json::Value::from(r));
+    }
+    if let Some(cf) = v["customFields"].as_array() {
+        let items: Vec<serde_json::Value> = cf
+            .iter()
+            .map(|f| {
+                serde_json::json!({
+                    "name": f["name"].as_str().unwrap_or(""),
+                    "value": f["value"].clone(),
+                })
+            })
+            .collect();
+        if !items.is_empty() {
+            extra.insert("custom_fields".into(), serde_json::Value::Array(items));
+        }
+    }
+    if let Some(cu) = v["createdUser"]["name"].as_str() {
+        extra.insert("creator".into(), serde_json::Value::from(cu));
+    }
+    if let Some(cr) = v["created"].as_str() {
+        extra.insert("created".into(), serde_json::Value::from(cr));
+    }
+    if extra.is_empty() {
+        None
+    } else {
+        Some(serde_json::Value::Object(extra).to_string())
+    }
+}
+
 /// Build a `BacklogConnector` from a decrypted config triple (returns the
 /// concrete type so callers can use the read/write methods below).
 pub fn build(config_json: &str, secret: &[u8]) -> AppResult<BacklogConnector> {
@@ -276,10 +325,20 @@ impl BacklogConnector {
                 SourceStatus::Open
             },
             source_updated: v["updated"].as_str().map(|s| s.to_string()),
-            issue_type: None, category: None, milestone: None, version: None,
-            assignee_id: None, assignee_name: None, status_native: None, start_date: None,
-            estimated_hours: None, actual_hours: None, parent_external_id: None,
-            is_parent: false, has_attachments: false, extra_json: None,
+            issue_type: v["issueType"]["name"].as_str().map(|s| s.to_string()),
+            category: join_names(&v["category"]),
+            milestone: join_names(&v["milestone"]),
+            version: join_names(&v["versions"]),
+            assignee_id: v["assignee"]["id"].as_i64().map(|n| n.to_string()),
+            assignee_name: v["assignee"]["name"].as_str().map(|s| s.to_string()),
+            status_native: v["status"]["name"].as_str().map(|s| s.to_string()),
+            start_date: v["startDate"].as_str().map(|s| s.to_string()),
+            estimated_hours: v["estimatedHours"].as_f64(),
+            actual_hours: v["actualHours"].as_f64(),
+            parent_external_id: v["parentIssueId"].as_i64().map(|n| n.to_string()),
+            is_parent: false, // Backlog không cho biết trực tiếp; suy ra ở plan sau nếu cần.
+            has_attachments: v["attachments"].as_array().map(|a| !a.is_empty()).unwrap_or(false),
+            extra_json: backlog_extra_json(v),
         }
     }
 
@@ -705,6 +764,51 @@ mod tests {
         let c = BacklogConnector::new(server.uri(), "APIKEY".into());
         let out = c.add_comment("PROJ-1", "dịch", &[7]).await.unwrap();
         assert_eq!(out.id, 99);
+    }
+
+    #[tokio::test]
+    async fn map_issue_dien_truong_giau() {
+        let c = BacklogConnector::new("https://x.example".into(), "APIKEY".into());
+        let v = serde_json::json!({
+            "issueKey": "PROJ-1",
+            "summary": "ログイン",
+            "description": "詳細",
+            "issueType": {"name": "Bug"},
+            "category": [{"name": "Auth"}, {"name": "Login"}],
+            "milestone": [{"name": "Sprint 12"}],
+            "versions": [{"name": "Ver2"}],
+            "assignee": {"id": 7, "name": "田中"},
+            "priority": {"name": "High"},
+            "status": {"name": "処理中"},
+            "startDate": "2026-07-14T00:00:00Z",
+            "dueDate": "2026-07-16T00:00:00Z",
+            "estimatedHours": 8,
+            "actualHours": 5,
+            "parentIssueId": 300,
+            "attachments": [{"id": 1, "name": "a.xlsx"}],
+            "resolution": {"name": "対応済み"},
+            "customFields": [{"name": "原因", "value": "edge-case"}],
+            "createdUser": {"name": "佐藤"},
+            "created": "2026-07-10T00:00:00Z",
+            "updated": "2026-07-12T00:00:00Z"
+        });
+        let t = c.map_issue(&v, "PROJ", "Project", Relation::Assigned);
+        assert_eq!(t.issue_type.as_deref(), Some("Bug"));
+        assert_eq!(t.category.as_deref(), Some("Auth, Login"));
+        assert_eq!(t.milestone.as_deref(), Some("Sprint 12"));
+        assert_eq!(t.version.as_deref(), Some("Ver2"));
+        assert_eq!(t.assignee_id.as_deref(), Some("7"));
+        assert_eq!(t.assignee_name.as_deref(), Some("田中"));
+        assert_eq!(t.status_native.as_deref(), Some("処理中"));
+        assert_eq!(t.start_date.as_deref(), Some("2026-07-14T00:00:00Z"));
+        assert_eq!(t.estimated_hours, Some(8.0));
+        assert_eq!(t.actual_hours, Some(5.0));
+        assert_eq!(t.parent_external_id.as_deref(), Some("300"));
+        assert!(t.has_attachments);
+        let extra: serde_json::Value = serde_json::from_str(t.extra_json.as_deref().unwrap()).unwrap();
+        assert_eq!(extra["resolution"], "対応済み");
+        assert_eq!(extra["custom_fields"][0]["name"], "原因");
+        assert_eq!(extra["creator"], "佐藤");
     }
 
     #[tokio::test]
