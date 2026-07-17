@@ -2,40 +2,78 @@
   <ProjectChrome :project="project" active="tasks" @select="goProject" @add-task="goProject">
     <main class="main">
       <div class="dtopbar">
-        <RouterLink :to="project ? `/project/${project.id}` : '/'">{{ t('project.tasks') }}</RouterLink>
-        <span>›</span><span class="crumb-cur">{{ shownId }}</span>
+        <RouterLink class="crumb-link" :to="project ? `/project/${project.id}` : '/'">{{ t('project.tasks') }}</RouterLink>
+        <Icon name="chevronRight" :size="14" class="crumb-sep" />
+        <span class="crumb-cur">{{ shownId }}</span>
         <div class="spacer"></div>
-        <RouterLink class="btn" :to="project ? `/project/${project.id}` : '/'">{{ t('taskDetail.breadcrumbBack') }}</RouterLink>
+        <RouterLink class="btn btn-ghost sm" :to="project ? `/project/${project.id}` : '/'">
+          {{ t('taskDetail.breadcrumbBack') }}
+        </RouterLink>
       </div>
 
       <div v-if="!task" class="content-grid">
-        <div class="col-main"><p class="muted">{{ t('taskDetail.notFound') }}</p></div>
+        <div class="col-main">
+          <div class="empty-block">
+            <Icon name="file" :size="26" />
+            <p>{{ t('taskDetail.notFound') }}</p>
+          </div>
+        </div>
       </div>
 
       <div v-else class="content-grid">
         <!-- LEFT -->
         <div class="col-main">
-          <div class="head-row">
-            <span class="src-chip" :class="task.source">{{ srcAbbr(task.source) }} {{ sourceLabel(task.source) }}</span>
-          </div>
-          <h1 class="title">{{ shownTitle }}</h1>
-          <div class="id-line">
-            {{ shownId }}
-            <template v-if="openTarget"> · <a href="#" @click.prevent="open(openTarget!)">{{ t('taskDetail.openOn', { src: sourceLabel(task.source) }) }}</a></template>
-          </div>
+          <header class="hero">
+            <div class="hero-top">
+              <span class="src-chip">
+                <span class="sqs" :class="task.source" style="width: 22px; height: 22px; font-size: 11px">{{ srcAbbr(task.source) }}</span>
+                {{ sourceLabel(task.source) }}
+              </span>
+              <span class="badge status-pill" :class="statusTone(task.status)">
+                <span class="dot" :class="statusTone(task.status)"></span>{{ statusLabel(task.status) }}
+              </span>
+            </div>
 
-          <div class="badges">
-            <span class="badge status"><span class="lbl">{{ t('taskDetail.statusLabel') }}</span> {{ statusLabel(task.status) }}</span>
-            <span v-if="task.priority" class="badge prio"><span class="lbl">{{ t('taskDetail.priorityLabel') }}</span> {{ priorityLabel(task.priority) }}</span>
-            <span v-if="task.due_date" class="badge due"><span class="lbl">{{ t('taskDetail.dueLabel') }}</span> {{ formatDate(task.due_date) }}</span>
-            <span class="badge plain"><span class="lbl">{{ t('taskDetail.projectLabel') }}</span> {{ project?.name || '—' }}</span>
-          </div>
+            <h1 class="title">{{ shownTitle }}</h1>
 
-          <div v-if="isBacklog && cliOk === false" class="warn-note">⚠ <span>{{ t('taskDetail.cliMissing') }}</span></div>
+            <div class="id-line">
+              <span class="mono">{{ shownId }}</span>
+              <template v-if="openTarget">
+                <span class="id-dot">·</span>
+                <a class="open-link" href="#" @click.prevent="open(openTarget!)">
+                  {{ t('taskDetail.openOn', { src: sourceLabel(task.source) }) }}<Icon name="external" :size="13" />
+                </a>
+              </template>
+            </div>
+
+            <div class="meta-strip">
+              <div v-if="task.priority" class="meta-item">
+                <Icon name="flag" :size="15" class="mi-ico prio" />
+                <span class="mi-k">{{ t('taskDetail.priorityLabel') }}</span>
+                <span class="mi-v">{{ priorityLabel(task.priority) }}</span>
+              </div>
+              <div v-if="task.due_date" class="meta-item">
+                <Icon name="calendar" :size="15" class="mi-ico due" />
+                <span class="mi-k">{{ t('taskDetail.dueLabel') }}</span>
+                <span class="mi-v">{{ formatDate(task.due_date) }}</span>
+              </div>
+              <div class="meta-item">
+                <Icon name="folder" :size="15" class="mi-ico" />
+                <span class="mi-k">{{ t('taskDetail.projectLabel') }}</span>
+                <span class="mi-v">{{ project?.name || '—' }}</span>
+              </div>
+            </div>
+          </header>
+
+          <div v-if="isBacklog && cliOk === false" class="note warn cli-note">
+            <Icon name="alert" :size="16" class="i" />
+            <span>{{ t('taskDetail.cliMissing') }}</span>
+          </div>
 
           <!-- Description -->
-          <div class="card">
+          <section class="card">
             <div class="card-h">
+              <Icon name="file" :size="16" class="ch-ico" />
               <span>{{ t('taskDetail.descTitle') }}</span>
               <button
                 v-if="isBacklog"
@@ -44,58 +82,87 @@
                 :disabled="translating || cliOk === false"
                 @click="onTranslate"
               >
-                🌐 {{ translating ? t('taskDetail.translating') : t('taskDetail.translate') }}
+                <Icon name="globe" :size="16" />
+                {{ translating ? t('taskDetail.translating') : t('taskDetail.translate') }}
               </button>
             </div>
             <div class="card-b">
-              <div class="desc">{{ shownDesc || '—' }}</div>
+              <div v-if="shownDesc" class="desc">{{ shownDesc }}</div>
+              <div v-else class="desc-empty">—</div>
             </div>
-          </div>
+          </section>
 
           <!-- Comments (backlog only) -->
-          <div v-if="isBacklog" class="card">
-            <div class="card-h"><span>{{ t('taskDetail.comments') }}</span></div>
+          <section v-if="isBacklog" class="card">
+            <div class="card-h">
+              <Icon name="comment" :size="16" class="ch-ico" />
+              <span>{{ t('taskDetail.comments') }}</span>
+              <span v-if="comments.length" class="count-pill">{{ comments.length }}</span>
+            </div>
             <div class="card-b">
-              <div v-if="comments.length === 0" class="muted">{{ t('taskDetail.noComments') }}</div>
+              <div v-if="comments.length === 0" class="cmt-empty">
+                <Icon name="comment" :size="22" />
+                <span>{{ t('taskDetail.noComments') }}</span>
+              </div>
               <div v-else class="cmt-list">
-                <div v-for="c in comments" :key="c.id" class="cmt">
-                  <div class="cmt-head">
-                    <span class="cmt-author">{{ c.author || '—' }}</span>
-                    <div class="cmt-head-right">
+                <article v-for="c in comments" :key="c.id" class="cmt">
+                  <div class="avatar" :style="avatarStyle(c.author)">{{ initials(c.author) }}</div>
+                  <div class="cmt-main">
+                    <div class="cmt-head">
+                      <span class="cmt-author">{{ c.author || '—' }}</span>
                       <span class="cmt-time">{{ formatDateTime(c.created) }}</span>
                       <button
                         v-if="c.content"
                         type="button"
-                        class="btn btn-primary tr-btn"
+                        class="btn sm tr-btn cmt-tr"
                         :disabled="translatingCommentId !== null || cliOk === false"
                         @click="onTranslateComment(c)"
                       >
-                        🌐 {{ translatingCommentId === c.id ? t('taskDetail.translating') : t('taskDetail.translate') }}
+                        <Icon name="globe" :size="14" />
+                        {{ translatingCommentId === c.id ? t('taskDetail.translating') : t('taskDetail.translate') }}
                       </button>
                     </div>
+                    <div class="cmt-body">{{ c.content || '—' }}</div>
                   </div>
-                  <div class="cmt-body">{{ c.content || '—' }}</div>
-                </div>
+                </article>
               </div>
             </div>
-          </div>
+          </section>
         </div>
 
         <!-- RIGHT -->
-        <div class="col-side">
+        <aside class="col-side">
           <div class="side-card">
-            <div class="side-h">{{ t('taskDetail.taskSource') }}</div>
+            <div class="side-h">
+              <Icon name="link" :size="15" />{{ t('taskDetail.taskSource') }}
+            </div>
             <div class="side-b">
-              <div class="meta-row"><span class="k">Source</span><span class="v">{{ sourceLabel(task.source) }}</span></div>
-              <div class="meta-row"><span class="k">External ID</span><span class="v mono">{{ task.external_id || '—' }}</span></div>
-              <div class="meta-row"><span class="k">{{ t('connectors.lastSync') }}</span><span class="v">{{ formatDateTime(task.source_updated) }}</span></div>
-              <div class="meta-row"><span class="k">Updated</span><span class="v">{{ formatDateTime(task.updated_at) }}</span></div>
+              <div class="meta-row">
+                <span class="k"><Icon name="link" :size="14" />Source</span>
+                <span class="v">{{ sourceLabel(task.source) }}</span>
+              </div>
+              <div class="meta-row">
+                <span class="k"><Icon name="file" :size="14" />External ID</span>
+                <span class="v mono">{{ task.external_id || '—' }}</span>
+              </div>
+              <div class="meta-row">
+                <span class="k"><Icon name="clock" :size="14" />{{ t('connectors.lastSync') }}</span>
+                <span class="v">{{ formatDateTime(task.source_updated) }}</span>
+              </div>
+              <div class="meta-row">
+                <span class="k"><Icon name="clock" :size="14" />Updated</span>
+                <span class="v">{{ formatDateTime(task.updated_at) }}</span>
+              </div>
             </div>
           </div>
-        </div>
+        </aside>
       </div>
 
-      <div v-if="toast" class="toast">{{ toast }}</div>
+      <transition name="toast">
+        <div v-if="toast" class="toast">
+          <Icon name="check" :size="16" />{{ toast }}
+        </div>
+      </transition>
     </main>
 
     <ReviewTranslationModal
@@ -115,6 +182,7 @@ import { useRoute, useRouter, RouterLink } from 'vue-router'
 import { openUrl } from '@tauri-apps/plugin-opener'
 import ProjectChrome from '../components/ProjectChrome.vue'
 import ReviewTranslationModal from '../components/ReviewTranslationModal.vue'
+import Icon from '../components/Icon.vue'
 import { listTasks, listProjects } from '../api/tasks'
 import { getBacklogIssue, getBacklogProjectUsers, translateTexts, submitBacklogTranslation, checkClaudeCli } from '../api/backlog'
 import { descriptionSource } from '../utils/translation'
@@ -166,10 +234,39 @@ function statusLabel(status: string): string {
   if (status === 'archived') return t('project.statusClosed')
   return t('project.open')
 }
+// Maps a task status to a semantic badge tone class.
+function statusTone(status: string): string {
+  if (status === 'done') return 'ok'
+  if (status === 'archived') return 'off'
+  return 'sync'
+}
 function priorityLabel(p: string): string {
   const key = `priority.${p}`
   const label = t(key)
   return label === key ? p : label
+}
+
+// ----- Comment avatars: deterministic initials + tint from the author name -----
+const AVATAR_TINTS = [
+  ['var(--brand-weak)', 'var(--brand)'],
+  ['var(--purple-weak)', 'var(--purple)'],
+  ['var(--green-weak)', 'var(--green)'],
+  ['var(--amber-weak)', 'var(--amber)'],
+  ['var(--red-weak)', 'var(--red)'],
+]
+function initials(name: string | null | undefined): string {
+  const n = (name || '').trim()
+  if (!n) return '?'
+  const parts = n.split(/\s+/).filter(Boolean)
+  if (parts.length >= 2) return (parts[0][0] + parts[1][0]).toUpperCase()
+  return n.slice(0, 2).toUpperCase()
+}
+function avatarStyle(name: string | null | undefined): Record<string, string> {
+  const n = (name || '?')
+  let h = 0
+  for (let i = 0; i < n.length; i++) h = (h * 31 + n.charCodeAt(i)) >>> 0
+  const [bg, fg] = AVATAR_TINTS[h % AVATAR_TINTS.length]
+  return { background: bg, color: fg }
 }
 
 async function loadBacklog() {
@@ -289,19 +386,24 @@ onMounted(async () => {
 .dtopbar {
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 12px 24px;
+  gap: 7px;
+  padding: 11px 24px;
   border-bottom: 1px solid var(--border);
   background: var(--surface);
   font-size: 12.5px;
   color: var(--text-3);
   flex-shrink: 0;
 }
-.dtopbar a {
+.crumb-link {
   color: var(--text-3);
+  transition: color 140ms ease;
 }
-.dtopbar a:hover {
+.crumb-link:hover {
   color: var(--brand);
+}
+.crumb-sep {
+  color: var(--text-3);
+  opacity: 0.65;
 }
 .crumb-cur {
   color: var(--text);
@@ -311,209 +413,265 @@ onMounted(async () => {
   overflow-y: auto;
   padding: 24px;
   display: grid;
-  grid-template-columns: 1fr 340px;
+  grid-template-columns: minmax(0, 1fr) 320px;
   gap: 22px;
   align-items: start;
   flex: 1;
   min-width: 0;
 }
-.head-row {
+
+/* ---------- Hero header ---------- */
+.hero {
+  margin-bottom: 20px;
+}
+.hero-top {
   display: flex;
-  align-items: flex-start;
-  gap: 12px;
-  margin-bottom: 14px;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 12px;
 }
 .src-chip {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  font-size: 12px;
-  font-weight: 600;
-  padding: 4px 10px;
-  border-radius: 7px;
-  flex-shrink: 0;
-}
-.src-chip.github {
-  background: #1a1f27;
-  color: #fff;
-}
-.src-chip.backlog {
-  background: #e8f4ff;
-  color: #1b8ae0;
-}
-h1.title {
-  font-size: 22px;
-  font-weight: 700;
-  letter-spacing: -0.4px;
-  line-height: 1.3;
-}
-.id-line {
-  font-family: var(--mono);
-  font-size: 12.5px;
-  color: var(--text-3);
-  margin-top: 4px;
-}
-.id-line a {
-  color: var(--brand);
-}
-.badges {
-  display: flex;
   gap: 8px;
-  flex-wrap: wrap;
-  margin: 14px 0 22px;
-}
-.badges .badge {
-  padding: 5px 11px;
-}
-.badges .lbl {
-  color: var(--text-3);
-  font-weight: 500;
-}
-.badge.status {
-  background: var(--brand-weak);
-  color: var(--brand);
-}
-.badge.prio {
-  background: var(--amber-weak);
-  color: var(--amber);
-}
-.badge.due {
-  background: var(--red-weak);
-  color: var(--red);
-}
-.badge.plain {
-  background: var(--gray-weak);
+  font-size: 12.5px;
+  font-weight: 600;
   color: var(--text-2);
 }
-.card {
-  margin-bottom: 18px;
+.status-pill {
+  gap: 6px;
 }
-.card-h {
+.status-pill .dot.ok { background: var(--green); }
+.status-pill .dot.sync { background: var(--brand); }
+.status-pill .dot.off { background: var(--text-3); }
+h1.title {
+  font-size: 23px;
+  font-weight: 700;
+  letter-spacing: -0.4px;
+  line-height: 1.32;
+  color: var(--text);
+}
+.id-line {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 12px;
+  gap: 8px;
+  font-size: 12.5px;
+  color: var(--text-3);
+  margin-top: 7px;
 }
-.tr-btn {
-  font-size: 12px;
-  padding: 5px 12px;
+.id-dot { opacity: 0.6; }
+.open-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--brand);
+  font-weight: 550;
+  transition: filter 140ms ease;
+}
+.open-link:hover { filter: brightness(1.1); text-decoration: underline; }
+
+/* ---------- Meta strip ---------- */
+.meta-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 16px;
+}
+.meta-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  padding: 6px 11px;
+  font-size: 12.5px;
+}
+.mi-ico { color: var(--text-3); }
+.mi-ico.prio { color: var(--amber); }
+.mi-ico.due { color: var(--red); }
+.mi-k { color: var(--text-3); }
+.mi-v { color: var(--text); font-weight: 600; }
+
+.cli-note {
+  margin-bottom: 18px;
+  align-items: center;
+}
+
+/* ---------- Cards ---------- */
+.card { margin-bottom: 18px; }
+.card-h .ch-ico { color: var(--text-3); }
+.count-pill {
+  margin-left: auto;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: 20px;
+  background: var(--gray-weak);
+  color: var(--text-2);
+  font-size: 11.5px;
+  font-weight: 700;
+  display: inline-grid;
+  place-items: center;
+}
+.tr-btn { margin-left: auto; font-weight: 650; }
+.tr-btn:not(.sm) {
+  padding: 8px 16px;
+  font-size: var(--fs-base);
+  box-shadow: 0 1px 2px rgba(59, 111, 224, 0.25);
 }
 .desc {
   font-size: 13.5px;
+  line-height: 1.65;
   color: var(--text);
   white-space: pre-wrap;
+  max-width: 72ch;
 }
-.muted {
-  font-size: 13px;
+.desc-empty { color: var(--text-3); }
+
+/* ---------- Comments ---------- */
+.cmt-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 20px 0;
   color: var(--text-3);
+  font-size: 13px;
 }
 .cmt-list {
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 4px;
 }
 .cmt {
+  display: flex;
+  gap: 12px;
+  padding: 14px 0;
   border-bottom: 1px solid var(--border);
-  padding-bottom: 12px;
 }
-.cmt:last-child {
-  border-bottom: none;
-  padding-bottom: 0;
+.cmt:first-child { padding-top: 2px; }
+.cmt:last-child { border-bottom: none; padding-bottom: 0; }
+.avatar {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-size: 12px;
+  font-weight: 700;
+  flex-shrink: 0;
 }
+.cmt-main { flex: 1; min-width: 0; }
 .cmt-head {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  margin-bottom: 4px;
-}
-.cmt-head-right {
-  display: flex;
-  align-items: center;
   gap: 10px;
-  flex-shrink: 0;
+  margin-bottom: 5px;
 }
-.cmt-author {
-  font-size: 12.5px;
+.cmt-author { font-size: 12.5px; font-weight: 650; color: var(--text); }
+.cmt-time { font-size: 11.5px; color: var(--text-3); }
+.cmt-tr {
+  margin-left: auto;
+  color: var(--brand);
+  background: var(--brand-weak);
+  border-color: transparent;
   font-weight: 600;
 }
-.cmt-time {
-  font-size: 11.5px;
-  color: var(--text-3);
-}
+.cmt-tr:hover { background: var(--brand); color: #fff; border-color: var(--brand); }
 .cmt-body {
   font-size: 13px;
+  line-height: 1.6;
   color: var(--text);
   white-space: pre-wrap;
 }
+
+/* ---------- Sidebar ---------- */
 .side-card {
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius);
   box-shadow: var(--shadow);
-  margin-bottom: 16px;
+  overflow: hidden;
+  position: sticky;
+  top: 0;
 }
 .side-h {
+  display: flex;
+  align-items: center;
+  gap: 8px;
   padding: 12px 15px;
   border-bottom: 1px solid var(--border);
-  font-size: 12px;
-  font-weight: 650;
+  font-size: 11.5px;
+  font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.4px;
   color: var(--text-3);
 }
-.side-b {
-  padding: 6px 15px 12px;
-}
+.side-b { padding: 4px 15px 10px; }
 .meta-row {
   display: flex;
   justify-content: space-between;
+  align-items: center;
   gap: 12px;
-  padding: 9px 0;
+  padding: 10px 0;
   border-bottom: 1px solid var(--border);
   font-size: 12.5px;
 }
-.meta-row:last-child {
-  border-bottom: none;
-}
+.meta-row:last-child { border-bottom: none; }
 .meta-row .k {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
   color: var(--text-3);
   flex-shrink: 0;
 }
+.meta-row .k :deep(.icon) { color: var(--text-3); }
 .meta-row .v {
   text-align: right;
-  font-weight: 550;
-}
-.warn-note {
-  display: flex;
-  gap: 8px;
-  font-size: 12px;
-  color: var(--amber);
-  background: var(--amber-weak);
-  padding: 9px 11px;
-  border-radius: 8px;
-  margin-bottom: 16px;
-}
-.warn-note a {
-  color: var(--brand);
   font-weight: 600;
+  color: var(--text);
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
+
+/* ---------- Empty / not found ---------- */
+.empty-block {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 60px 0;
+  color: var(--text-3);
+  font-size: 14px;
+}
+
+/* ---------- Toast ---------- */
 .toast {
   position: fixed;
   bottom: 20px;
   left: 50%;
   transform: translateX(-50%);
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
   background: var(--text);
   color: var(--surface);
   padding: 10px 18px;
-  border-radius: 8px;
+  border-radius: 10px;
   font-size: 13px;
+  font-weight: 550;
   box-shadow: var(--shadow-lg);
   z-index: 50;
 }
+.toast :deep(.icon) { color: var(--green); }
+.toast-enter-active,
+.toast-leave-active { transition: opacity 180ms ease, transform 180ms ease; }
+.toast-enter-from,
+.toast-leave-to { opacity: 0; transform: translate(-50%, 10px); }
+
 @media (max-width: 980px) {
-  .content-grid {
-    grid-template-columns: 1fr;
-  }
+  .content-grid { grid-template-columns: 1fr; }
+  .side-card { position: static; }
 }
 </style>
