@@ -517,4 +517,143 @@ mod tests {
         .unwrap();
         assert_eq!(done.len(), 1); // PROJ-2 vẫn done, KHÔNG bị archive
     }
+
+    #[tokio::test]
+    async fn upsert_updates_rich_fields_on_conflict() {
+        // Regression cho nhánh ON CONFLICT ... DO UPDATE: upsert lần 2 cùng
+        // external_id phải cập nhật (ghi đè) các trường "giàu" bằng giá trị mới,
+        // bắt lỗi gán nhầm cột trong danh sách SET.
+        let p = pool("upsert_update_rich").await;
+        let pid = crate::repository::projects::upsert_project(&p, "backlog", "PROJ", "Project", None)
+            .await
+            .unwrap();
+        // Lần 1: INSERT với bộ giá trị "cũ" (điền ĐỦ 14 field giàu).
+        let first = SourceTaskInput {
+            source: "backlog".into(),
+            external_id: "PROJ-U1".into(),
+            project_id: pid,
+            title: "Fix".into(),
+            description: None,
+            url: None,
+            priority: Some("high".into()),
+            due_date: None,
+            relation: "assigned".into(),
+            source_status_closed: false,
+            source_updated: None,
+            issue_type: Some("Bug".into()),
+            category: Some("Auth".into()),
+            milestone: Some("Sprint 11".into()),
+            version: Some("Ver1".into()),
+            assignee_id: Some("7".into()),
+            assignee_name: Some("田中".into()),
+            status_native: Some("Open".into()),
+            start_date: Some("2026-07-10".into()),
+            estimated_hours: Some(3.0),
+            actual_hours: Some(1.0),
+            parent_external_id: None,
+            is_parent: false,
+            has_attachments: false,
+            extra_json: Some("{\"resolution\":\"—\"}".into()),
+        };
+        upsert_from_source(&p, &first).await.unwrap();
+
+        // Lần 2: UPDATE với giá trị KHÁC cho vài trường then chốt.
+        let second = SourceTaskInput {
+            milestone: Some("Sprint 12".into()),
+            status_native: Some("処理中".into()),
+            estimated_hours: Some(9.0),
+            ..first
+        };
+        upsert_from_source(&p, &second).await.unwrap();
+
+        // Không được tạo bản ghi trùng — vẫn đúng 1 dòng cho external_id này.
+        let count: (i64,) =
+            sqlx::query_as("SELECT COUNT(*) FROM tasks WHERE external_id='PROJ-U1'")
+                .fetch_one(&p)
+                .await
+                .unwrap();
+        assert_eq!(count.0, 1, "upsert lần 2 phải UPDATE, không INSERT thêm");
+
+        // Giá trị lần 2 phải THẮNG.
+        let row: (Option<String>, Option<String>, Option<f64>) = sqlx::query_as(
+            "SELECT milestone, status_native, estimated_hours FROM tasks WHERE external_id='PROJ-U1'",
+        )
+        .fetch_one(&p)
+        .await
+        .unwrap();
+        assert_eq!(row.0.as_deref(), Some("Sprint 12"));
+        assert_eq!(row.1.as_deref(), Some("処理中"));
+        assert_eq!(row.2, Some(9.0));
+    }
+
+    #[tokio::test]
+    async fn upsert_conflict_keeps_done_but_refreshes_status_native() {
+        // Bảo toàn invariant: người dùng đặt 'done' là bất khả xâm phạm, NHƯNG
+        // nhánh UPDATE vẫn phải refresh trường giàu (status_native) từ nguồn.
+        let p = pool("upsert_done_refresh_native").await;
+        let pid = crate::repository::projects::upsert_project(&p, "backlog", "PROJ", "Project", None)
+            .await
+            .unwrap();
+        let first = SourceTaskInput {
+            source: "backlog".into(),
+            external_id: "PROJ-U1".into(),
+            project_id: pid,
+            title: "Fix".into(),
+            description: None,
+            url: None,
+            priority: Some("high".into()),
+            due_date: None,
+            relation: "assigned".into(),
+            source_status_closed: false,
+            source_updated: None,
+            issue_type: Some("Bug".into()),
+            category: Some("Auth".into()),
+            milestone: Some("Sprint 11".into()),
+            version: Some("Ver1".into()),
+            assignee_id: Some("7".into()),
+            assignee_name: Some("田中".into()),
+            status_native: Some("Open".into()),
+            start_date: Some("2026-07-10".into()),
+            estimated_hours: Some(3.0),
+            actual_hours: Some(1.0),
+            parent_external_id: None,
+            is_parent: false,
+            has_attachments: false,
+            extra_json: Some("{\"resolution\":\"—\"}".into()),
+        };
+        upsert_from_source(&p, &first).await.unwrap();
+
+        // Người dùng đánh dấu done.
+        let t = list_tasks(
+            &p,
+            TaskFilter {
+                source: Some("backlog".into()),
+                ..Default::default()
+            },
+        )
+        .await
+        .unwrap();
+        let id = t[0].id;
+        set_status(&p, id, "done").await.unwrap();
+
+        // Lần 2: nguồn vẫn open nhưng status_native đã đổi.
+        let second = SourceTaskInput {
+            status_native: Some("処理中".into()),
+            ..first
+        };
+        upsert_from_source(&p, &second).await.unwrap();
+
+        // status người dùng ('done') giữ nguyên; status_native được refresh.
+        let row: (String, Option<String>) =
+            sqlx::query_as("SELECT status, status_native FROM tasks WHERE external_id='PROJ-U1'")
+                .fetch_one(&p)
+                .await
+                .unwrap();
+        assert_eq!(row.0, "done", "done bất khả xâm phạm");
+        assert_eq!(
+            row.1.as_deref(),
+            Some("処理中"),
+            "status_native phải refresh dù task đang done"
+        );
+    }
 }
