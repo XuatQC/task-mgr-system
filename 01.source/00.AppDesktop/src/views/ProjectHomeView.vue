@@ -19,31 +19,8 @@
       </section>
 
       <!-- TASKS -->
-      <section v-show="pane === 'tasks'">
-        <div class="main-h"><h2>{{ t('project.tasks') }}</h2></div>
-        <div class="filters">
-          <span class="chip" :class="{ on: taskFilter === 'open' }" @click="taskFilter = 'open'">{{ t('project.statusOpen') }}</span>
-          <span class="chip" :class="{ on: taskFilter === 'closed' }" @click="taskFilter = 'closed'">{{ t('project.statusClosed') }}</span>
-          <span class="chip" :class="{ on: taskFilter === 'all' }" @click="taskFilter = 'all'">{{ t('project.statusAll') }}</span>
-          <input class="search" v-model="search" :placeholder="t('project.searchTask')" />
-        </div>
-        <div class="list">
-          <div class="lh">{{ t('project.openCount', { n: openCount }) }}</div>
-          <div v-if="filteredTasks.length === 0" class="placeholder">{{ t('project.tasksEmpty') }}</div>
-          <a
-            v-for="task in filteredTasks"
-            :key="task.id"
-            class="ti"
-            :href="task.url || undefined"
-            @click.prevent="openTask(task)"
-          >
-            <span class="sqs" :class="task.source">{{ srcAbbr(task.source) }}</span>
-            <span class="tt">{{ task.title }}</span>
-            <span class="st" :class="statusClass(task.status)">{{ statusLabel(task.status) }}</span>
-            <span class="due" :class="dueClass(task)">{{ dueLabel(task) }}</span>
-            <span class="tid">{{ task.external_id || ('#' + task.id) }}</span>
-          </a>
-        </div>
+      <section v-show="pane === 'tasks'" class="tasks-pane">
+        <TaskTable :project="project" />
       </section>
 
       <!-- REMINDERS -->
@@ -116,17 +93,17 @@
 <script setup lang="ts">
 import { ref, computed, onMounted, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { useRoute, useRouter, RouterLink } from 'vue-router'
+import { useRoute, RouterLink } from 'vue-router'
 import ProjectChrome from '../components/ProjectChrome.vue'
 import NewTodoModal from '../components/NewTodoModal.vue'
+import TaskTable from '../components/TaskTable.vue'
 import { listTasks, listProjects, createTodo } from '../api/tasks'
 import { getSyncStatus } from '../api/sync'
-import { formatDate, formatDateTime } from '../utils/datetime'
+import { formatDateTime } from '../utils/datetime'
 import type { Task, Project, NewTodo } from '../types'
 
 const { t } = useI18n()
 const route = useRoute()
-const router = useRouter()
 
 const projectId = computed(() => Number(route.params.id))
 const project = ref<Project | null>(null)
@@ -134,8 +111,6 @@ const projects = ref<Project[]>([])
 const tasks = ref<Task[]>([])
 const pane = ref('home')
 const showTodo = ref(false)
-const taskFilter = ref<'open' | 'closed' | 'all'>('open')
-const search = ref('')
 const lastSync = ref('—')
 
 const feedToday = [
@@ -156,48 +131,6 @@ const startToday = new Date(now.getFullYear(), now.getMonth(), now.getDate())
 const endToday = new Date(startToday.getTime() + 24 * 3600 * 1000)
 const overdueCount = computed(() => openTasks.value.filter((task) => task.due_date && new Date(task.due_date) < startToday).length)
 const todayCount = computed(() => openTasks.value.filter((task) => task.due_date && new Date(task.due_date) >= startToday && new Date(task.due_date) < endToday).length)
-
-const filteredTasks = computed(() => {
-  let list = tasks.value
-  if (taskFilter.value === 'open') list = list.filter((task) => task.status === 'open')
-  else if (taskFilter.value === 'closed') list = list.filter((task) => task.status !== 'open')
-  const q = search.value.trim().toLowerCase()
-  if (q) list = list.filter((task) => task.title.toLowerCase().includes(q))
-  return list
-})
-
-function srcAbbr(source: string): string {
-  if (source === 'github') return 'G'
-  if (source === 'backlog') return 'B'
-  if (source === 'google') return 'C'
-  return source.slice(0, 1).toUpperCase()
-}
-function statusClass(status: string): string {
-  return status === 'done' ? 'done' : status === 'archived' ? 'review' : 'open'
-}
-function statusLabel(status: string): string {
-  if (status === 'done') return t('project.doneStatus')
-  if (status === 'archived') return t('project.statusClosed')
-  return t('project.open')
-}
-function dueLabel(task: Task): string {
-  if (!task.due_date) return '—'
-  const due = new Date(task.due_date)
-  const diffDays = Math.round((due.getTime() - startToday.getTime()) / (24 * 3600 * 1000))
-  if (diffDays < 0) return t('project.overdue')
-  if (diffDays === 0) return t('project.today')
-  return formatDate(task.due_date)
-}
-function dueClass(task: Task): string {
-  if (!task.due_date) return 'mut'
-  const due = new Date(task.due_date)
-  if (due < startToday) return 'over'
-  if (due < endToday) return 'soon'
-  return 'mut'
-}
-async function openTask(task: Task) {
-  router.push(`/task/${task.id}`)
-}
 
 async function onSaveTodo(todo: NewTodo) {
   await createTodo({ ...todo, project_id: todo.project_id ?? projectId.value })
