@@ -53,6 +53,11 @@ pub async fn sync_source(
             .to_string(),
             source_status_closed: nt.source_status == SourceStatus::Closed,
             source_updated: nt.source_updated.clone(),
+            // Trường "giàu" chưa map từ NormalizedTask ở task này → giữ None/false.
+            issue_type: None, category: None, milestone: None, version: None,
+            assignee_id: None, assignee_name: None, status_native: None, start_date: None,
+            estimated_hours: None, actual_hours: None, parent_external_id: None,
+            is_parent: false, has_attachments: false, extra_json: None,
         };
         tasks::upsert_from_source(pool, &input).await?;
         present.push(nt.external_id.clone());
@@ -292,6 +297,10 @@ mod tests {
             relation: "assigned".into(),
             source_status_closed: false,
             source_updated: None,
+            issue_type: None, category: None, milestone: None, version: None,
+            assignee_id: None, assignee_name: None, status_native: None, start_date: None,
+            estimated_hours: None, actual_hours: None, parent_external_id: None,
+            is_parent: false, has_attachments: false, extra_json: None,
         }
     }
 

@@ -71,6 +71,21 @@ pub struct SourceTaskInput {
     pub relation: String,
     pub source_status_closed: bool,
     pub source_updated: Option<String>,
+    // ---- Trường "giàu" (nguồn không hỗ trợ để None/false) ----
+    pub issue_type: Option<String>,
+    pub category: Option<String>,
+    pub milestone: Option<String>,
+    pub version: Option<String>,
+    pub assignee_id: Option<String>,
+    pub assignee_name: Option<String>,
+    pub status_native: Option<String>,
+    pub start_date: Option<String>,
+    pub estimated_hours: Option<f64>,
+    pub actual_hours: Option<f64>,
+    pub parent_external_id: Option<String>,
+    pub is_parent: bool,
+    pub has_attachments: bool,
+    pub extra_json: Option<String>,
 }
 
 /// Insert or update a task fetched from a source. A user's `done` status is
@@ -85,8 +100,9 @@ pub async fn upsert_from_source(pool: &SqlitePool, t: &SourceTaskInput) -> AppRe
         "open"
     };
     sqlx::query(
-        "INSERT INTO tasks(source, external_id, project_id, title, description, url, status, relation, priority, due_date, source_updated, created_at, updated_at)
-         VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)
+        "INSERT INTO tasks(source, external_id, project_id, title, description, url, status, relation, priority, due_date, source_updated, created_at, updated_at,
+           issue_type, category, milestone, version, assignee_id, assignee_name, status_native, start_date, estimated_hours, actual_hours, parent_external_id, is_parent, has_attachments, extra_json)
+         VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?, ?,?,?,?,?,?,?,?,?,?,?,?,?,?)
          ON CONFLICT(source, external_id) WHERE external_id IS NOT NULL DO UPDATE SET
            project_id=excluded.project_id, title=excluded.title, description=excluded.description,
            url=excluded.url, priority=excluded.priority, due_date=excluded.due_date,
@@ -95,10 +111,20 @@ pub async fn upsert_from_source(pool: &SqlitePool, t: &SourceTaskInput) -> AppRe
            status = CASE
              WHEN tasks.status='done' THEN 'done'
              WHEN excluded.status='archived' THEN 'archived'
-             ELSE 'open' END")
+             ELSE 'open' END,
+           issue_type=excluded.issue_type, category=excluded.category, milestone=excluded.milestone,
+           version=excluded.version, assignee_id=excluded.assignee_id, assignee_name=excluded.assignee_name,
+           status_native=excluded.status_native, start_date=excluded.start_date,
+           estimated_hours=excluded.estimated_hours, actual_hours=excluded.actual_hours,
+           parent_external_id=excluded.parent_external_id, is_parent=excluded.is_parent,
+           has_attachments=excluded.has_attachments, extra_json=excluded.extra_json")
         .bind(&t.source).bind(&t.external_id).bind(t.project_id).bind(&t.title)
         .bind(&t.description).bind(&t.url).bind(new_status).bind(&t.relation)
         .bind(&t.priority).bind(&t.due_date).bind(&t.source_updated).bind(&ts).bind(&ts)
+        .bind(&t.issue_type).bind(&t.category).bind(&t.milestone).bind(&t.version)
+        .bind(&t.assignee_id).bind(&t.assignee_name).bind(&t.status_native).bind(&t.start_date)
+        .bind(t.estimated_hours).bind(t.actual_hours).bind(&t.parent_external_id)
+        .bind(t.is_parent).bind(t.has_attachments).bind(&t.extra_json)
         .execute(pool).await?;
     Ok(())
 }
@@ -280,6 +306,10 @@ mod tests {
             relation: "assigned".into(),
             source_status_closed: false,
             source_updated: None,
+            issue_type: None, category: None, milestone: None, version: None,
+            assignee_id: None, assignee_name: None, status_native: None, start_date: None,
+            estimated_hours: None, actual_hours: None, parent_external_id: None,
+            is_parent: false, has_attachments: false, extra_json: None,
         };
         upsert_from_source(&p, &n).await.unwrap();
         // người dùng đánh dấu done
@@ -328,6 +358,10 @@ mod tests {
                 relation: "assigned".into(),
                 source_status_closed: false,
                 source_updated: None,
+                issue_type: None, category: None, milestone: None, version: None,
+                assignee_id: None, assignee_name: None, status_native: None, start_date: None,
+                estimated_hours: None, actual_hours: None, parent_external_id: None,
+                is_parent: false, has_attachments: false, extra_json: None,
             },
         )
         .await
@@ -341,6 +375,57 @@ mod tests {
         set_title(&p, id, "orig / dịch").await.unwrap();
         assert_eq!(get_task(&p, id).await.unwrap().unwrap().title, "orig / dịch");
         assert!(get_task(&p, 999_999).await.unwrap().is_none());
+    }
+
+    #[tokio::test]
+    async fn upsert_writes_rich_fields() {
+        let p = pool("rich_fields").await;
+        let pid = crate::repository::projects::upsert_project(&p, "backlog", "PROJ", "Project", None)
+            .await
+            .unwrap();
+        let input = SourceTaskInput {
+            source: "backlog".into(),
+            external_id: "PROJ-9".into(),
+            project_id: pid,
+            title: "Fix".into(),
+            description: None,
+            url: None,
+            priority: Some("high".into()),
+            due_date: None,
+            relation: "assigned".into(),
+            source_status_closed: false,
+            source_updated: None,
+            issue_type: Some("Bug".into()),
+            category: Some("Auth".into()),
+            milestone: Some("Sprint 12".into()),
+            version: Some("Ver2".into()),
+            assignee_id: Some("7".into()),
+            assignee_name: Some("田中".into()),
+            status_native: Some("処理中".into()),
+            start_date: Some("2026-07-14".into()),
+            estimated_hours: Some(8.0),
+            actual_hours: Some(5.0),
+            parent_external_id: None,
+            is_parent: true,
+            has_attachments: true,
+            extra_json: Some("{\"resolution\":\"—\"}".into()),
+        };
+        upsert_from_source(&p, &input).await.unwrap();
+        let row: (Option<String>, Option<String>, Option<String>, Option<f64>, i64, i64, Option<String>) =
+            sqlx::query_as(
+                "SELECT status_native, issue_type, milestone, estimated_hours, is_parent, has_attachments, extra_json \
+                 FROM tasks WHERE external_id='PROJ-9'",
+            )
+            .fetch_one(&p)
+            .await
+            .unwrap();
+        assert_eq!(row.0.as_deref(), Some("処理中"));
+        assert_eq!(row.1.as_deref(), Some("Bug"));
+        assert_eq!(row.2.as_deref(), Some("Sprint 12"));
+        assert_eq!(row.3, Some(8.0));
+        assert_eq!(row.4, 1);
+        assert_eq!(row.5, 1);
+        assert_eq!(row.6.as_deref(), Some("{\"resolution\":\"—\"}"));
     }
 
     #[tokio::test]
@@ -364,6 +449,10 @@ mod tests {
                     relation: "assigned".into(),
                     source_status_closed: false,
                     source_updated: None,
+                    issue_type: None, category: None, milestone: None, version: None,
+                    assignee_id: None, assignee_name: None, status_native: None, start_date: None,
+                    estimated_hours: None, actual_hours: None, parent_external_id: None,
+                    is_parent: false, has_attachments: false, extra_json: None,
                 },
             )
             .await
