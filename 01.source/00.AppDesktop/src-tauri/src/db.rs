@@ -31,4 +31,22 @@ mod tests {
         assert_eq!(row.0, 0);
         std::fs::remove_file(&tmp).ok();
     }
+
+    #[tokio::test]
+    async fn migration_0002_them_cot_giau() {
+        let tmp = std::env::temp_dir().join("tool_test_migrate_rich.db");
+        std::fs::remove_file(&tmp).ok();
+        let pool = init_pool(tmp.clone()).await.unwrap();
+        // Truy vấn các cột mới; nếu migration chưa chạy sẽ lỗi "no such column".
+        let row: (Option<String>, Option<String>, Option<f64>, i64, i64) = sqlx::query_as(
+            "SELECT status_native, issue_type, estimated_hours, is_parent, has_attachments \
+             FROM tasks LIMIT 1",
+        )
+        .fetch_optional(&pool)
+        .await
+        .unwrap()
+        .unwrap_or((None, None, None, 0, 0));
+        assert_eq!(row, (None, None, None, 0, 0));
+        std::fs::remove_file(&tmp).ok();
+    }
 }
