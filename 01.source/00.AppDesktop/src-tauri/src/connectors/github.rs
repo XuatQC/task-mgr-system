@@ -98,10 +98,20 @@ impl GitHubConnector {
                 SourceStatus::Open
             },
             source_updated: it["updated_at"].as_str().map(|s| s.to_string()),
-            issue_type: None, category: None, milestone: None, version: None,
-            assignee_id: None, assignee_name: None, status_native: None, start_date: None,
-            estimated_hours: None, actual_hours: None, parent_external_id: None,
-            is_parent: false, has_attachments: false, extra_json: None,
+            issue_type: None,
+            category: None,
+            milestone: it["milestone"]["title"].as_str().map(|s| s.to_string()),
+            version: None,
+            assignee_id: it["assignee"]["id"].as_i64().map(|n| n.to_string()),
+            assignee_name: it["assignee"]["login"].as_str().map(|s| s.to_string()),
+            status_native: it["state"].as_str().map(|s| s.to_string()),
+            start_date: None,
+            estimated_hours: None,
+            actual_hours: None,
+            parent_external_id: None,
+            is_parent: false,
+            has_attachments: false,
+            extra_json: github_extra_json(it),
         }
     }
 
@@ -179,6 +189,25 @@ impl SourceConnector for GitHubConnector {
             eprintln!("[github] cắt bớt ở {}", max);
         }
         Ok(tasks)
+    }
+}
+
+/// Gom creator/created/state_reason của một item GitHub vào 1 chuỗi JSON.
+fn github_extra_json(it: &serde_json::Value) -> Option<String> {
+    let mut extra = serde_json::Map::new();
+    if let Some(u) = it["user"]["login"].as_str() {
+        extra.insert("creator".into(), serde_json::Value::from(u));
+    }
+    if let Some(cr) = it["created_at"].as_str() {
+        extra.insert("created".into(), serde_json::Value::from(cr));
+    }
+    if let Some(sr) = it["state_reason"].as_str() {
+        extra.insert("state_reason".into(), serde_json::Value::from(sr));
+    }
+    if extra.is_empty() {
+        None
+    } else {
+        Some(serde_json::Value::Object(extra).to_string())
     }
 }
 
@@ -302,6 +331,31 @@ mod tests {
 
         let c = GitHubConnector::with_base(server.uri(), "TOKEN".into());
         assert!(c.fetch_tasks().await.is_err());
+    }
+
+    #[tokio::test]
+    async fn map_item_dien_truong_kha_dung() {
+        let it = serde_json::json!({
+            "number": 7,
+            "title": "an issue",
+            "repository_url": "https://api.github.com/repos/owner/repo",
+            "state": "open",
+            "updated_at": "2026-07-10T00:00:00Z",
+            "assignee": {"id": 42, "login": "octocat"},
+            "milestone": {"title": "v1.0"},
+            "user": {"login": "author1"},
+            "created_at": "2026-07-01T00:00:00Z",
+            "state_reason": "reopened"
+        });
+        let t = GitHubConnector::map_item(&it, Relation::Assigned);
+        assert_eq!(t.assignee_id.as_deref(), Some("42"));
+        assert_eq!(t.assignee_name.as_deref(), Some("octocat"));
+        assert_eq!(t.milestone.as_deref(), Some("v1.0"));
+        assert_eq!(t.status_native.as_deref(), Some("open"));
+        let extra: serde_json::Value = serde_json::from_str(t.extra_json.as_deref().unwrap()).unwrap();
+        assert_eq!(extra["creator"], "author1");
+        assert_eq!(extra["created"], "2026-07-01T00:00:00Z");
+        assert_eq!(extra["state_reason"], "reopened");
     }
 
     #[tokio::test]
