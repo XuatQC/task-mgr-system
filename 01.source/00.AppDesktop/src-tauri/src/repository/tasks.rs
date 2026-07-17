@@ -7,6 +7,56 @@ pub(crate) fn now() -> String {
     Utc::now().to_rfc3339()
 }
 
+/// Tập substring (khớp không phân biệt hoa/thường cho ASCII) phân loại
+/// `status_native` gốc của nguồn vào 1 nhóm trạng thái của mock. Heuristic +
+/// tinh chỉnh được. **Giữ ĐỒNG BỘ** với `STATUS_GROUP_NATIVES` trong
+/// `src/utils/taskTable.ts`.
+fn status_group_natives(group: &str) -> Vec<&'static str> {
+    match group {
+        "open" => vec!["open", "未対応", "new", "todo", "to do", "backlog"],
+        "in_progress" => vec!["in progress", "処理中", "doing", "wip"],
+        "review" => vec!["review", "レビュー"],
+        "testing" => vec!["testing", "test", "qa", "テスト"],
+        "resolved" => vec!["resolved", "resolve", "処理済", "fixed"],
+        "reopen" => vec!["re-open", "reopen", "再オープン"],
+        "closed" => vec!["closed", "close", "完了", "クローズ", "done"],
+        _ => vec![],
+    }
+}
+
+/// Mệnh đề SQL cho `status_group` (rỗng nếu 'all'/không xác định). `not_closed`
+/// = status_native NULL hoặc KHÔNG khớp nhóm 'closed'.
+fn status_group_clause(group: &str) -> String {
+    match group {
+        "all" | "" => String::new(),
+        "not_closed" => {
+            let ors: Vec<String> = status_group_natives("closed")
+                .iter()
+                .map(|_| "status_native LIKE ?".to_string())
+                .collect();
+            format!(" AND (status_native IS NULL OR NOT ({}))", ors.join(" OR "))
+        }
+        other => {
+            let nats = status_group_natives(other);
+            if nats.is_empty() {
+                return String::new();
+            }
+            let ors: Vec<String> = nats.iter().map(|_| "status_native LIKE ?".to_string()).collect();
+            format!(" AND ({})", ors.join(" OR "))
+        }
+    }
+}
+
+/// Danh sách bind pattern (`%name%`) khớp thứ tự placeholder trong `status_group_clause`.
+fn status_group_binds(group: &str) -> Vec<String> {
+    let nats = match group {
+        "not_closed" => status_group_natives("closed"),
+        "all" | "" => return vec![],
+        other => status_group_natives(other),
+    };
+    nats.iter().map(|s| format!("%{}%", s)).collect()
+}
+
 pub async fn create_todo(pool: &SqlitePool, t: NewTodo) -> AppResult<i64> {
     let ts = now();
     let row: (i64,) = sqlx::query_as(
@@ -169,6 +219,36 @@ pub async fn list_tasks(pool: &SqlitePool, f: TaskFilter) -> AppResult<Vec<Task>
     if f.relation.is_some() {
         sql.push_str(" AND relation = ?");
     }
+    if f.issue_type.is_some() {
+        sql.push_str(" AND issue_type = ?");
+    }
+    if f.category.is_some() {
+        sql.push_str(" AND category LIKE ?");
+    }
+    if f.milestone.is_some() {
+        sql.push_str(" AND milestone LIKE ?");
+    }
+    if f.assignee_id.is_some() {
+        sql.push_str(" AND assignee_id = ?");
+    }
+    if let Some(g) = f.status_group.as_deref() {
+        sql.push_str(&status_group_clause(g));
+    }
+    if let Some(m) = f.subtask_mode.as_deref() {
+        match m {
+            "parent-only" => sql.push_str(
+                " AND (is_parent = 1 OR external_id IN \
+                 (SELECT parent_external_id FROM tasks WHERE parent_external_id IS NOT NULL))",
+            ),
+            "hide-subtask" => sql.push_str(" AND parent_external_id IS NULL"),
+            _ => {}
+        }
+    }
+    if f.keyword.is_some() {
+        sql.push_str(
+            " AND (title LIKE ? OR IFNULL(external_id,'') LIKE ? OR IFNULL(description,'') LIKE ?)",
+        );
+    }
     if f.search.is_some() {
         sql.push_str(" AND title LIKE ?");
     }
@@ -185,6 +265,29 @@ pub async fn list_tasks(pool: &SqlitePool, f: TaskFilter) -> AppResult<Vec<Task>
     }
     if let Some(v) = &f.relation {
         q = q.bind(v);
+    }
+    if let Some(v) = &f.issue_type {
+        q = q.bind(v);
+    }
+    if let Some(v) = &f.category {
+        q = q.bind(format!("%{}%", v));
+    }
+    if let Some(v) = &f.milestone {
+        q = q.bind(format!("%{}%", v));
+    }
+    if let Some(v) = &f.assignee_id {
+        q = q.bind(v);
+    }
+    if let Some(g) = f.status_group.as_deref() {
+        for pat in status_group_binds(g) {
+            q = q.bind(pat);
+        }
+    }
+    if let Some(v) = &f.keyword {
+        let like = format!("%{}%", v);
+        q = q.bind(like.clone());
+        q = q.bind(like.clone());
+        q = q.bind(like);
     }
     if let Some(v) = &f.search {
         q = q.bind(format!("%{}%", v));
@@ -262,6 +365,98 @@ mod tests {
         assert!(t.is_parent);
         assert!(t.has_attachments);
         assert_eq!(t.extra_json.as_deref(), Some("{\"resolution\":\"x\"}"));
+    }
+
+    #[tokio::test]
+    async fn list_tasks_filters_rich() {
+        let p = pool("list_filters").await;
+        let pid = crate::repository::projects::upsert_project(&p, "backlog", "PROJ", "Project", None)
+            .await
+            .unwrap();
+        // PROJ-100: Bug, 処理中, có category, là "parent" (được PROJ-101 tham chiếu)
+        upsert_from_source(
+            &p,
+            &SourceTaskInput {
+                issue_type: Some("Bug".into()),
+                status_native: Some("処理中".into()),
+                category: Some("Auth, Login".into()),
+                milestone: Some("Sprint 12".into()),
+                assignee_id: Some("7".into()),
+                ..si("backlog", "PROJ-100", pid)
+            },
+        )
+        .await
+        .unwrap();
+        // PROJ-101: Task, 完了 (closed), là subtask của PROJ-100
+        upsert_from_source(
+            &p,
+            &SourceTaskInput {
+                issue_type: Some("Task".into()),
+                status_native: Some("完了".into()),
+                parent_external_id: Some("PROJ-100".into()),
+                ..si("backlog", "PROJ-101", pid)
+            },
+        )
+        .await
+        .unwrap();
+        // PROJ-102: Task, Review
+        upsert_from_source(
+            &p,
+            &SourceTaskInput {
+                issue_type: Some("Task".into()),
+                status_native: Some("Review".into()),
+                ..si("backlog", "PROJ-102", pid)
+            },
+        )
+        .await
+        .unwrap();
+
+        let keys = |v: &[Task]| v.iter().map(|t| t.external_id.clone().unwrap()).collect::<Vec<_>>();
+
+        // issue_type = Bug
+        let bugs = list_tasks(&p, TaskFilter { issue_type: Some("Bug".into()), ..Default::default() })
+            .await
+            .unwrap();
+        assert_eq!(keys(&bugs), vec!["PROJ-100"]);
+
+        // status_group = in_progress → 処理中
+        let ip = list_tasks(&p, TaskFilter { status_group: Some("in_progress".into()), ..Default::default() })
+            .await
+            .unwrap();
+        assert_eq!(keys(&ip), vec!["PROJ-100"]);
+
+        // status_group = not_closed → loại 完了 (PROJ-101)
+        let nc = list_tasks(&p, TaskFilter { status_group: Some("not_closed".into()), ..Default::default() })
+            .await
+            .unwrap();
+        let ncs = keys(&nc);
+        assert!(ncs.contains(&"PROJ-100".to_string()));
+        assert!(ncs.contains(&"PROJ-102".to_string()));
+        assert!(!ncs.contains(&"PROJ-101".to_string()));
+
+        // subtask hide-subtask → loại PROJ-101 (có parent)
+        let hs = list_tasks(&p, TaskFilter { subtask_mode: Some("hide-subtask".into()), ..Default::default() })
+            .await
+            .unwrap();
+        assert!(hs.iter().all(|t| t.external_id.as_deref() != Some("PROJ-101")));
+
+        // subtask parent-only → chỉ PROJ-100 (được tham chiếu làm cha)
+        let po = list_tasks(&p, TaskFilter { subtask_mode: Some("parent-only".into()), ..Default::default() })
+            .await
+            .unwrap();
+        assert_eq!(keys(&po), vec!["PROJ-100"]);
+
+        // category chứa "Login"
+        let cat = list_tasks(&p, TaskFilter { category: Some("Login".into()), ..Default::default() })
+            .await
+            .unwrap();
+        assert_eq!(keys(&cat), vec!["PROJ-100"]);
+
+        // keyword khớp external_id
+        let kw = list_tasks(&p, TaskFilter { keyword: Some("PROJ-102".into()), ..Default::default() })
+            .await
+            .unwrap();
+        assert_eq!(keys(&kw), vec!["PROJ-102"]);
     }
 
     #[tokio::test]
