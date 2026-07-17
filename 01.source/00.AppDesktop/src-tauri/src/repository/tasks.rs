@@ -205,6 +205,65 @@ mod tests {
         init_pool(tmp).await.unwrap()
     }
 
+    /// Dựng nhanh một SourceTaskInput "rỗng" để test override vài field bằng
+    /// functional-update. Dùng chung cho Task 1 & Task 2.
+    fn si(source: &str, ext: &str, pid: i64) -> SourceTaskInput {
+        SourceTaskInput {
+            source: source.into(),
+            external_id: ext.into(),
+            project_id: pid,
+            title: ext.into(),
+            description: None,
+            url: None,
+            priority: None,
+            due_date: None,
+            relation: "assigned".into(),
+            source_status_closed: false,
+            source_updated: None,
+            issue_type: None, category: None, milestone: None, version: None,
+            assignee_id: None, assignee_name: None, status_native: None, start_date: None,
+            estimated_hours: None, actual_hours: None, parent_external_id: None,
+            is_parent: false, has_attachments: false, extra_json: None,
+        }
+    }
+
+    #[tokio::test]
+    async fn list_tasks_returns_rich_fields() {
+        let p = pool("list_rich").await;
+        let pid = crate::repository::projects::upsert_project(&p, "backlog", "PROJ", "Project", None)
+            .await
+            .unwrap();
+        upsert_from_source(
+            &p,
+            &SourceTaskInput {
+                issue_type: Some("Bug".into()),
+                milestone: Some("Sprint 12".into()),
+                status_native: Some("処理中".into()),
+                estimated_hours: Some(8.0),
+                is_parent: true,
+                has_attachments: true,
+                extra_json: Some("{\"resolution\":\"x\"}".into()),
+                ..si("backlog", "PROJ-1", pid)
+            },
+        )
+        .await
+        .unwrap();
+        let all = list_tasks(
+            &p,
+            TaskFilter { source: Some("backlog".into()), ..Default::default() },
+        )
+        .await
+        .unwrap();
+        let t = &all[0];
+        assert_eq!(t.issue_type.as_deref(), Some("Bug"));
+        assert_eq!(t.milestone.as_deref(), Some("Sprint 12"));
+        assert_eq!(t.status_native.as_deref(), Some("処理中"));
+        assert_eq!(t.estimated_hours, Some(8.0));
+        assert!(t.is_parent);
+        assert!(t.has_attachments);
+        assert_eq!(t.extra_json.as_deref(), Some("{\"resolution\":\"x\"}"));
+    }
+
     #[tokio::test]
     async fn create_and_toggle_done() {
         let p = pool("toggle").await;
