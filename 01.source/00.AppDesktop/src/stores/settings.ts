@@ -8,7 +8,7 @@ import { setDefaultTimezone } from '../utils/datetime'
 
 const DEFAULTS: AppSettings = {
   theme: 'system', timezone: 'Asia/Tokyo', language: 'ja', poll_minutes: 15, tray_enabled: true,
-  ai_model: '', translate_target_lang: 'vi',
+  ai_model: '',
 }
 
 function applyTheme(theme: AppSettings['theme']) {
@@ -55,10 +55,6 @@ export const useSettingsStore = defineStore('settings', {
     async setAiModel(model: string) {
       this.settings.ai_model = model
       await setSetting('ai_model', model)
-    },
-    async setTargetLang(lang: AppSettings['translate_target_lang']) {
-      this.settings.translate_target_lang = lang
-      await setSetting('translate_target_lang', lang)
     },
     async loadDbInfo() {
       const info: DbInfo = await dbInfo()

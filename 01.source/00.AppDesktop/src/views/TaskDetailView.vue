@@ -32,9 +32,6 @@
           </div>
 
           <div v-if="isBacklog && cliOk === false" class="warn-note">⚠ <span>{{ t('taskDetail.cliMissing') }}</span></div>
-          <div v-if="isBacklog && locked" class="warn-note">
-            🔒 <span>{{ t('taskDetail.unlockNeeded') }} · <RouterLink to="/unlock">{{ t('unlock.unlock') }}</RouterLink></span>
-          </div>
 
           <!-- Description -->
           <div class="card">
@@ -44,7 +41,7 @@
                 v-if="isBacklog"
                 type="button"
                 class="btn btn-primary tr-btn"
-                :disabled="translating || cliOk === false || locked"
+                :disabled="translating || cliOk === false"
                 @click="onTranslate"
               >
                 🌐 {{ translating ? t('taskDetail.translating') : t('taskDetail.translate') }}
@@ -64,7 +61,18 @@
                 <div v-for="c in comments" :key="c.id" class="cmt">
                   <div class="cmt-head">
                     <span class="cmt-author">{{ c.author || '—' }}</span>
-                    <span class="cmt-time">{{ formatDateTime(c.created) }}</span>
+                    <div class="cmt-head-right">
+                      <span class="cmt-time">{{ formatDateTime(c.created) }}</span>
+                      <button
+                        v-if="c.content"
+                        type="button"
+                        class="btn btn-primary tr-btn"
+                        :disabled="translatingCommentId !== null || cliOk === false"
+                        @click="onTranslateComment(c)"
+                      >
+                        🌐 {{ translatingCommentId === c.id ? t('taskDetail.translating') : t('taskDetail.translate') }}
+                      </button>
+                    </div>
                   </div>
                   <div class="cmt-body">{{ c.content || '—' }}</div>
                 </div>
@@ -109,9 +117,9 @@ import ProjectChrome from '../components/ProjectChrome.vue'
 import ReviewTranslationModal from '../components/ReviewTranslationModal.vue'
 import { listTasks, listProjects } from '../api/tasks'
 import { getBacklogIssue, getBacklogProjectUsers, translateTexts, submitBacklogTranslation, checkClaudeCli } from '../api/backlog'
-import { originalBase } from '../utils/translation'
+import { descriptionSource } from '../utils/translation'
 import { formatDate, formatDateTime } from '../utils/datetime'
-import type { Task, Project, BacklogIssueDetail, BacklogComment, BacklogUser, TranslateItem, SubmitTranslationPayload } from '../types'
+import type { Task, Project, BacklogIssueDetail, BacklogComment, BacklogUser, SubmitTranslationPayload } from '../types'
 
 const { t } = useI18n()
 const route = useRoute()
@@ -122,9 +130,9 @@ const project = ref<Project | null>(null)
 const detail = ref<BacklogIssueDetail | null>(null)
 const comments = ref<BacklogComment[]>([])
 const users = ref<BacklogUser[]>([])
-const locked = ref(false)
 const cliOk = ref<boolean | null>(null)
 const translating = ref(false)
+const translatingCommentId = ref<number | null>(null)
 const showModal = ref(false)
 const modalRef = ref<InstanceType<typeof ReviewTranslationModal> | null>(null)
 const modalProps = ref<any>(null)
@@ -169,32 +177,34 @@ async function loadBacklog() {
     const p = await getBacklogIssue(taskId.value)
     detail.value = p.detail
     comments.value = p.comments
-    locked.value = false
   } catch (e) {
-    if (isLockedErr(e)) { locked.value = true } else { flash(String(e)) }
+    // Login required → go straight to the password screen.
+    if (isLockedErr(e)) { router.push('/unlock') } else { flash(String(e)) }
   }
 }
 
 async function onTranslate() {
-  if (locked.value) { router.push('/unlock'); return }
-  if (!task.value || !detail.value) return
+  if (!task.value || !detail.value || !shownDesc.value) return
   translating.value = true
   try {
-    const items: TranslateItem[] = [{ id: 'title', text: originalBase(shownTitle.value) }]
-    if (shownDesc.value) items.push({ id: 'desc', text: shownDesc.value })
-    for (const c of comments.value) if (c.content) items.push({ id: 'c:' + c.id, text: c.content })
-    const results = await translateTexts(items)
+    // Description button translates ONLY the description. Title and each comment
+    // have their own flows; batching them here made a single call generate the
+    // whole issue and dominated latency.
+    // Translate only the source-language part; a bilingual description already
+    // carries its translation below the "==" line. Fetch users in parallel.
+    const [results, projectUsers] = await Promise.all([
+      translateTexts([{ id: 'desc', text: descriptionSource(shownDesc.value) }]),
+      getBacklogProjectUsers(taskId.value, detail.value.project_id),
+    ])
     const map = new Map(results.map((r) => [r.id, r.translated]))
-    users.value = await getBacklogProjectUsers(taskId.value, detail.value.project_id)
+    users.value = projectUsers
     modalProps.value = {
       taskId: taskId.value,
       currentTitle: shownTitle.value,
       currentAssigneeId: detail.value.assignee_id,
-      titleTranslation: map.get('title') ?? null,
+      titleTranslation: null,
       descriptionTranslation: map.get('desc') ?? null,
-      commentTranslations: comments.value
-        .filter((c) => map.has('c:' + c.id))
-        .map((c) => ({ id: 'c:' + c.id, text: map.get('c:' + c.id)! })),
+      commentTranslations: [],
       users: users.value,
     }
     showModal.value = true
@@ -203,6 +213,36 @@ async function onTranslate() {
     else flash(String(e))
   } finally {
     translating.value = false
+  }
+}
+
+async function onTranslateComment(c: BacklogComment) {
+  if (!task.value || !detail.value || !c.content) return
+  translatingCommentId.value = c.id
+  try {
+    const [results, projectUsers] = await Promise.all([
+      translateTexts([{ id: 'c:' + c.id, text: c.content }]),
+      getBacklogProjectUsers(taskId.value, detail.value.project_id),
+    ])
+    const map = new Map(results.map((r) => [r.id, r.translated]))
+    users.value = projectUsers
+    modalProps.value = {
+      taskId: taskId.value,
+      currentTitle: shownTitle.value,
+      currentAssigneeId: detail.value.assignee_id,
+      titleTranslation: null,
+      descriptionTranslation: null,
+      commentTranslations: map.has('c:' + c.id)
+        ? [{ id: 'c:' + c.id, text: map.get('c:' + c.id)! }]
+        : [],
+      users: users.value,
+    }
+    showModal.value = true
+  } catch (e) {
+    if (isLockedErr(e)) router.push('/unlock')
+    else flash(String(e))
+  } finally {
+    translatingCommentId.value = null
   }
 }
 
@@ -382,9 +422,16 @@ h1.title {
 }
 .cmt-head {
   display: flex;
+  align-items: center;
   justify-content: space-between;
   gap: 12px;
   margin-bottom: 4px;
+}
+.cmt-head-right {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
 }
 .cmt-author {
   font-size: 12.5px;

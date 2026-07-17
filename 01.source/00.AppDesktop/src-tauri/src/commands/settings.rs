@@ -100,7 +100,7 @@ pub async fn set_setting_cmd(
 ) -> AppResult<()> {
     const ALLOWED: &[&str] = &[
         "theme", "timezone", "language", "poll_minutes", "tray_enabled",
-        "ai_model", "translate_target_lang",
+        "ai_model",
     ];
     if !ALLOWED.contains(&key.as_str()) {
         return Err(AppError::Invalid(format!("unknown setting key: {key}")));

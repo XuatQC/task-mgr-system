@@ -17,10 +17,9 @@ export interface AppSettings {
   poll_minutes: number
   tray_enabled: boolean
   ai_model: string
-  translate_target_lang: 'vi' | 'ja'
 }
 export interface DbInfo { path: string; size_bytes: number }
-export type SettingKey = 'theme' | 'timezone' | 'language' | 'poll_minutes' | 'tray_enabled' | 'ai_model' | 'translate_target_lang'
+export type SettingKey = 'theme' | 'timezone' | 'language' | 'poll_minutes' | 'tray_enabled' | 'ai_model'
 
 export interface BacklogUser { id: number; name: string }
 export interface BacklogComment { id: number; author: string | null; created: string | null; content: string | null }

@@ -31,7 +31,6 @@ pub struct AppSettings {
     pub poll_minutes: u64,
     pub tray_enabled: bool,
     pub ai_model: String,
-    pub translate_target_lang: String,
 }
 
 pub async fn set_setting(pool: &SqlitePool, key: &str, value: &str) -> AppResult<()> {
@@ -51,10 +50,7 @@ pub async fn get_settings(pool: &SqlitePool) -> AppResult<AppSettings> {
         .map(|v| v != "false")
         .unwrap_or(true);
     let ai_model = get_meta(pool, "ai_model").await?.unwrap_or_default();
-    let translate_target_lang = get_meta(pool, "translate_target_lang")
-        .await?
-        .unwrap_or_else(|| "vi".into());
-    Ok(AppSettings { theme, timezone, language, poll_minutes, tray_enabled, ai_model, translate_target_lang })
+    Ok(AppSettings { theme, timezone, language, poll_minutes, tray_enabled, ai_model })
 }
 
 /// Xoá "cache": các task `archived` (không phải done/manual) cũ hơn `days` ngày.
@@ -131,7 +127,6 @@ mod tests {
             poll_minutes: 15,
             tray_enabled: true,
             ai_model: "".into(),
-            translate_target_lang: "vi".into(),
         });
     }
 
@@ -143,13 +138,11 @@ mod tests {
         set_setting(&pool, "poll_minutes", "30").await.unwrap();
         set_setting(&pool, "tray_enabled", "false").await.unwrap();
         set_setting(&pool, "ai_model", "claude-opus-4-8").await.unwrap();
-        set_setting(&pool, "translate_target_lang", "ja").await.unwrap();
         let s = get_settings(&pool).await.unwrap();
         assert_eq!(s.theme, "light");
         assert_eq!(s.poll_minutes, 30);
         assert!(!s.tray_enabled);
         assert_eq!(s.ai_model, "claude-opus-4-8");
-        assert_eq!(s.translate_target_lang, "ja");
     }
 
     #[tokio::test]

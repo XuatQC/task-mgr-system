@@ -17,9 +17,7 @@ pub struct TranslatedItem {
 
 #[async_trait]
 pub trait Translator: Send + Sync {
-    async fn translate(
-        &self,
-        items: &[TranslateItem],
-        target_lang: &str,
-    ) -> AppResult<Vec<TranslatedItem>>;
+    /// Translate each item. Direction is auto-detected per item (Japanese⇄
+    /// Vietnamese); there is no caller-chosen target language.
+    async fn translate(&self, items: &[TranslateItem]) -> AppResult<Vec<TranslatedItem>>;
 }

@@ -12,8 +12,9 @@ export const getBacklogProjectUsers = (taskId: number, projectId: number) =>
 
 export const checkClaudeCli = () => invoke<boolean>('check_claude_cli_cmd')
 
-export const translateTexts = (items: TranslateItem[], targetLang?: string) =>
-  invoke<TranslatedItem[]>('translate_texts_cmd', { items, targetLang })
+// Direction is auto-detected per item in the Rust core (Japanese⇄Vietnamese).
+export const translateTexts = (items: TranslateItem[]) =>
+  invoke<TranslatedItem[]>('translate_texts_cmd', { items })
 
 // `payload` is a nested object -> its fields keep serde snake_case.
 export const submitBacklogTranslation = (payload: SubmitTranslationPayload) =>

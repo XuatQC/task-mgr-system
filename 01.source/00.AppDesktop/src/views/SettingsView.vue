@@ -74,18 +74,11 @@
                 <div class="row">
                   <div><div class="lbl">{{ t('settings.aiModel') }}</div><div class="d">{{ t('settings.aiModelDesc') }}</div></div>
                   <select class="input" :value="settings.settings.ai_model" @change="onModel($event)">
-                    <option value="">Claude Code default</option>
+                    <option value="">Haiku 4.5 (mặc định · nhanh)</option>
                     <option value="claude-opus-4-8">Opus 4.8</option>
                     <option value="claude-sonnet-5">Sonnet 5</option>
                     <option value="claude-haiku-4-5-20251001">Haiku 4.5</option>
                   </select>
-                </div>
-                <div class="row">
-                  <div><div class="lbl">{{ t('settings.targetLang') }}</div><div class="d">{{ t('settings.targetLangDesc') }}</div></div>
-                  <div class="seg">
-                    <button :class="{ on: settings.settings.translate_target_lang === 'vi' }" @click="onTargetLang('vi')">VI</button>
-                    <button :class="{ on: settings.settings.translate_target_lang === 'ja' }" @click="onTargetLang('ja')">JA</button>
-                  </div>
                 </div>
                 <div class="row">
                   <div><div class="lbl">{{ t('settings.cliStatus') }}</div>
@@ -231,10 +224,6 @@ async function onTray() {
 }
 async function onModel(e: Event) {
   await settings.setAiModel((e.target as HTMLSelectElement).value)
-  flash(t('settings.saved'))
-}
-async function onTargetLang(l: 'vi' | 'ja') {
-  await settings.setTargetLang(l)
   flash(t('settings.saved'))
 }
 async function toggleAutostart() {

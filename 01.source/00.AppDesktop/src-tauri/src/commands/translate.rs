@@ -11,22 +11,19 @@ pub async fn check_claude_cli_cmd() -> AppResult<bool> {
 }
 
 /// Translate a batch of texts via the local Claude CLI. No secret/unlock needed.
-/// `target_lang` falls back to the `translate_target_lang` setting (then "vi").
+/// Direction is auto-detected per item (Japanese⇄Vietnamese): Japanese text is
+/// translated into Vietnamese, anything else into Japanese.
 #[tauri::command]
 pub async fn translate_texts_cmd(
     items: Vec<TranslateItem>,
-    target_lang: Option<String>,
     pool: State<'_, SqlitePool>,
 ) -> AppResult<Vec<TranslatedItem>> {
-    let lang = match target_lang {
-        Some(l) if !l.is_empty() => l,
-        _ => crate::repository::settings::get_meta(&pool, "translate_target_lang")
-            .await?
-            .unwrap_or_else(|| "vi".into()),
+    // Default to Haiku when no model is chosen: it's the fastest/cheapest for
+    // translation. An explicit empty pick still lands here and gets Haiku too.
+    let model = match crate::repository::settings::get_meta(&pool, "ai_model").await? {
+        Some(m) if !m.is_empty() => m,
+        _ => "claude-haiku-4-5-20251001".into(),
     };
-    let model = crate::repository::settings::get_meta(&pool, "ai_model")
-        .await?
-        .unwrap_or_default();
     let translator = ClaudeCliTranslator::new(model);
-    translator.translate(&items, &lang).await
+    translator.translate(&items).await
 }
