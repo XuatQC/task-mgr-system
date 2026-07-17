@@ -150,8 +150,10 @@ impl GoogleConnector {
                     },
                     source_updated: it["updated"].as_str().map(|s| s.to_string()),
                     issue_type: None, category: None, milestone: None, version: None,
-                    assignee_id: None, assignee_name: None, status_native: None, start_date: None,
-                    estimated_hours: None, actual_hours: None, parent_external_id: None,
+                    assignee_id: None, assignee_name: None,
+                    status_native: it["status"].as_str().map(|s| s.to_string()),
+                    start_date: None, estimated_hours: None, actual_hours: None,
+                    parent_external_id: it["parent"].as_str().map(|s| s.to_string()),
                     is_parent: false, has_attachments: false, extra_json: None,
                 }
             })
@@ -203,9 +205,16 @@ impl GoogleConnector {
                     source_status: SourceStatus::Open,
                     source_updated: it["updated"].as_str().map(|s| s.to_string()),
                     issue_type: None, category: None, milestone: None, version: None,
-                    assignee_id: None, assignee_name: None, status_native: None, start_date: None,
-                    estimated_hours: None, actual_hours: None, parent_external_id: None,
-                    is_parent: false, has_attachments: false, extra_json: None,
+                    assignee_id: it["organizer"]["email"].as_str().map(|s| s.to_string()),
+                    assignee_name: it["organizer"]["displayName"]
+                        .as_str()
+                        .or_else(|| it["creator"]["displayName"].as_str())
+                        .map(|s| s.to_string()),
+                    status_native: it["status"].as_str().map(|s| s.to_string()),
+                    start_date: None, estimated_hours: None, actual_hours: None,
+                    parent_external_id: None, is_parent: false,
+                    has_attachments: it["attachments"].as_array().map(|a| !a.is_empty()).unwrap_or(false),
+                    extra_json: None,
                 }
             })
             .collect();
@@ -248,6 +257,45 @@ mod tests {
     use wiremock::{Mock, MockServer, ResponseTemplate};
 
     const NOW: &str = "2026-07-15T00:00:00+00:00";
+
+    #[tokio::test]
+    async fn google_dien_truong_kha_dung() {
+        let tasks_server = MockServer::start().await;
+        let cal_server = MockServer::start().await;
+        Mock::given(method("GET"))
+            .and(path("/tasks/v1/lists/@default/tasks"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(serde_json::json!({
+                "items": [{
+                    "id": "t1", "title": "child", "status": "needsAction",
+                    "parent": "p9", "updated": "2026-07-14T00:00:00Z"
+                }]
+            })))
+            .mount(&tasks_server)
+            .await;
+        Mock::given(method("GET"))
+            .and(path("/calendar/v3/calendars/primary/events"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(serde_json::json!({
+                "items": [{
+                    "id": "e1", "summary": "Standup", "status": "confirmed",
+                    "start": {"dateTime": "2026-07-16T09:00:00Z"},
+                    "organizer": {"email": "boss@x.com", "displayName": "Boss"},
+                    "attachments": [{"title": "spec.pdf"}],
+                    "updated": "2026-07-14T00:00:00Z"
+                }]
+            })))
+            .mount(&cal_server)
+            .await;
+        let c = GoogleConnector::with_bases(
+            "TOKEN".into(), tasks_server.uri(), cal_server.uri(), 14, NOW.into());
+        let tasks = c.fetch_tasks().await.unwrap();
+        let child = tasks.iter().find(|t| t.external_id == "t1").unwrap();
+        assert_eq!(child.parent_external_id.as_deref(), Some("p9"));
+        assert_eq!(child.status_native.as_deref(), Some("needsAction"));
+        let ev = tasks.iter().find(|t| t.external_id == "e1").unwrap();
+        assert_eq!(ev.assignee_name.as_deref(), Some("Boss"));
+        assert!(ev.has_attachments);
+        assert_eq!(ev.status_native.as_deref(), Some("confirmed"));
+    }
 
     #[tokio::test]
     async fn google_connector_maps_tasks_and_events() {
