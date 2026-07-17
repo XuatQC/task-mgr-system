@@ -148,7 +148,7 @@
               <span class="sq" :class="row.source">{{ srcAbbr(row.source) }}</span>
               <span class="kid">{{ row.external_id || ('#' + row.id) }}</span>
             </td>
-            <td class="c-subj" data-col="subject"><span class="subj-txt">{{ row.title }}</span></td>
+            <td class="c-subj" data-col="subject"><span class="subj-txt" :title="row.title">{{ row.title }}</span></td>
             <td v-if="vis('assignee')" data-col="assignee">
               <span v-if="row.assignee_name" class="who">
                 <span class="av" :style="{ background: chipColor(row.assignee_id ?? row.assignee_name) }">{{ initials(row.assignee_name) }}</span>
@@ -512,6 +512,7 @@ function creatorLabel(row: Task): string {
 table.issues {
   border-collapse: collapse;
   width: 100%;
+  min-width: 1180px;
   font-size: 12.5px;
 }
 table.issues thead th {
@@ -545,14 +546,27 @@ table.issues tbody tr:hover {
   width: 34px;
   text-align: center;
 }
-.c-subj {
+/* Cột Tiêu đề: ghi đè `white-space:nowrap` của `td` (specificity cao hơn) để
+   text dài XUỐNG DÒNG trong bề rộng giới hạn, không tràn đè cột khác. */
+table.issues thead th.c-subj,
+table.issues tbody td.c-subj {
   white-space: normal;
+}
+.c-subj {
   min-width: 280px;
   max-width: 420px;
 }
 .subj-txt {
   font-weight: 550;
   color: var(--text);
+  /* Clamp 2 dòng + ellipsis; bẻ được cả chuỗi CJK/nối bằng "/" (JP + dịch). */
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 .kid {
   font-family: var(--mono);

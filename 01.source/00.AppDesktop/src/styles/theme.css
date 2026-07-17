@@ -59,6 +59,10 @@
   --shadow-lg: 0 20px 60px rgba(0, 0, 0, 0.3);
   --font-sans: var(--font);
 
+  /* Chiều cao chung cho control 1 hàng (input/select/nút nhỏ) — để input và
+     select luôn cao BẰNG NHAU (native <select> mặc định thấp hơn input). */
+  --control-h: 36px;
+
   /* Type scale (mock is ~14px base) */
   --fs-xs: 0.75rem;   /* 12px */
   --fs-sm: 0.8125rem; /* 13px */
@@ -331,6 +335,16 @@ select,
   background: var(--surface-2);
   color: var(--text);
   transition: border-color 150ms ease, box-shadow 150ms ease, background 150ms ease;
+}
+/* Ép cùng 1 chiều cao cho các control 1 hàng. Native <select> tính chiều cao
+   theo font-metrics khác <input> nên dù cùng padding vẫn thấp hơn — set height
+   cố định + box-sizing:border-box (đã có ở reset *) để chúng bằng nhau tuyệt
+   đối. Loại trừ checkbox/radio (giữ kích thước mặc định) và textarea (đa dòng). */
+input:not([type='checkbox']):not([type='radio']),
+select,
+.input {
+  height: var(--control-h);
+  line-height: 1.2;
 }
 input:focus,
 textarea:focus,
